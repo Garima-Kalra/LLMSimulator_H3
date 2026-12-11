@@ -1,6 +1,7 @@
 #include "hardware/layer_impl.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "common/assert.h"
 #include "dram/dram_interface.h"
@@ -9,16 +10,17 @@
 
 namespace llm_system {
 
-time_ns h3MemoryDuration(SystemConfig config, hw_metric hbm_bytes, hw_metric hbf_bytes) {
+// Memory time of one operation that reads hbm_bytes from HBM and hbf_bytes
+// from HBF, where hbf_duration is the flash time of the HBF part (from
+// hbfReadNs or, later, the read-ahead path).
+time_ns h3MemoryDurationHbf(const SystemConfig& config, hw_metric hbm_bytes,
+                            hw_metric hbf_bytes, time_ns hbf_duration) {
   time_ns hbm_duration = hbm_bytes / config.memory_bandwidth * 1000 * 1000 * 1000;
   if (!config.use_hbf || hbf_bytes <= 0) {
     return hbm_duration;
   }
-  hw_metric hbf_bandwidth = config.hbf_bandwidth * config.hbf_bandwidth_scale;
-  time_ns hbf_duration = hbf_bytes / hbf_bandwidth * 1000 * 1000 * 1000;
-
   // Topologies without independent paths: both tiers cross one link, so the
-  // transfers serialize. HBF media bandwidth remains a second, separate cap.
+  // transfers serialize. HBF media time remains a second, separate cap.
   if ((config.link_topology == "cascaded" ||
        config.link_topology == "shared_base") &&
       config.shared_link_bandwidth > 0) {
@@ -29,6 +31,97 @@ time_ns h3MemoryDuration(SystemConfig config, hw_metric hbm_bytes, hw_metric hbf
   // "independent": each stack has its own path to the GPU, so the transfers
   // overlap and the slower tier sets the duration.
   return std::max(hbm_duration, hbf_duration);
+}
+
+// Kept for callers that read striped data: same as before 28 Sep when
+// hbf_read_latency = 0 (flash time = bytes / rated bandwidth).
+time_ns h3MemoryDuration(SystemConfig config, hw_metric hbm_bytes, hw_metric hbf_bytes) {
+  return h3MemoryDurationHbf(config, hbm_bytes, hbf_bytes,
+                             hbfReadNs(config, hbf_bytes, "striped"));
+}
+
+// Dies, planes and bandwidth that one tensor is spread over.
+HbfGeometry hbfGeometry(const SystemConfig& config, const std::string& layout) {
+  HbfGeometry g;
+  long dies = config.hbf_num_dies > 0 ? config.hbf_num_dies
+                                      : (long)config.num_hbf_cube * 8;
+  int sites = config.hbf_num_sites > 0 ? config.hbf_num_sites
+                                       : std::max(1, config.num_hbf_cube);
+  hw_metric bw = config.hbf_bandwidth * config.hbf_bandwidth_scale;
+  if (layout == "die") {
+    g.dies = 1;
+    g.bandwidth = dies > 0 ? bw / dies : bw;
+  } else if (layout == "site") {
+    g.dies = std::max(1L, dies / sites);
+    g.bandwidth = bw / sites;
+  } else {  // "striped"
+    g.dies = std::max(1L, dies);
+    g.bandwidth = bw;
+  }
+  g.planes = g.dies * (long)config.hbf_planes_per_die;
+  return g;
+}
+
+// Bytes one read round delivers when data is striped over every die.
+hw_metric hbfRoundBytes(const SystemConfig& config) {
+  HbfGeometry g = hbfGeometry(config, "striped");
+  return (double)g.planes * std::max(1, config.hbf_multiplane) * config.hbf_page_bytes;
+}
+
+// Flash time of one read of `bytes` with the given layout.
+time_ns hbfReadNs(const SystemConfig& config, hw_metric bytes,
+                  const std::string& layout) {
+  if (bytes <= 0) return 0;
+  hw_metric t_r = config.hbf_read_latency;
+
+  if (config.hbf_parallel_model != "plane") {
+    // ---- "ideal": the rated bandwidth (H3's model) ----
+    hw_metric bw = config.hbf_bandwidth * config.hbf_bandwidth_scale;
+    if (config.use_lhb || t_r <= 0) {
+      // The LHB hides t_R completely. An LHB smaller than Eq. 1 caps the rate
+      // at capacity x sites / (2 t_R).
+      int sites = config.hbf_num_sites > 0 ? config.hbf_num_sites : config.num_hbf_cube;
+      if (config.use_lhb && config.lhb_capacity > 0 && t_r > 0 && sites > 0) {
+        bw = std::min(bw, config.lhb_capacity * sites / (2.0 * t_r));
+      }
+      return bytes / bw * 1e9;
+    }
+    // No LHB: the GPU waits t_R once, then data streams; optionally capped by
+    // what the dies can have in flight per t_R.
+    long dies = config.hbf_num_dies > 0 ? config.hbf_num_dies
+                                        : (long)config.num_hbf_cube * 8;
+    if (config.hbf_inflight_per_die > 0 && dies > 0) {
+      bw = std::min(bw, dies * config.hbf_inflight_per_die / t_r);
+    }
+    return t_r * 1e9 + bytes / bw * 1e9;
+  }
+
+  // ---- "plane": rounds of parallel page reads (SPLASH Sec. 2.4) ----
+  // Each plane senses `multiplane` pages per t_R. A read of P pages spread
+  // evenly over N planes needs ceil(P / (N x multiplane)) rounds. The
+  // transfer over the layout's share of the link overlaps with sensing.
+  HbfGeometry g = hbfGeometry(config, layout);
+  double pages = std::ceil(bytes / config.hbf_page_bytes);
+  double per_round = (double)g.planes * std::max(1, config.hbf_multiplane);
+  double rounds = std::ceil(pages / per_round);
+  double transfer_ns = bytes / g.bandwidth * 1e9;
+  double tr_ns = t_r * 1e9;
+
+  if (config.use_lhb) {
+    // The LHB has the first round ready when the operation starts. It cannot
+    // add parallelism: every later round still takes t_R. An LHB smaller than
+    // Eq. 1 also caps the rate at capacity / (2 t_R).
+    double ns = std::max(transfer_ns, (rounds - 1) * tr_ns);
+    if (config.lhb_capacity > 0 && t_r > 0) {
+      int sites = config.hbf_num_sites > 0 ? config.hbf_num_sites : config.num_hbf_cube;
+      double cap_bw = config.lhb_capacity * std::max(1, sites) / (2.0 * t_r);
+      ns = std::max(ns, bytes / cap_bw * 1e9);
+    }
+    return ns;
+  }
+  // No buffer: the GPU waits for the first round, then sensing and transfer
+  // pipeline.
+  return tr_ns + std::max(transfer_ns, (rounds - 1) * tr_ns);
 }
 
 ExecStatus issueRamulator(Device_Ptr device, LayerType layer_type,
@@ -45,7 +138,7 @@ ExecStatus issueRamulator(Device_Ptr device, LayerType layer_type,
     DRAMRequest::Ptr dram_request = DRAMRequest::Create(dram_request_type);
     dram_request->AddOperand(tensor->getMemoryObject(), pim_operand_type);
     device->run_ramulator(dram_request);
-    exec_status = device->dram_interface->getExecStatus(); 
+    exec_status = device->dram_interface->getExecStatus();
     device->addExecutionCache(exec_status, key);
   }
 
@@ -54,11 +147,11 @@ ExecStatus issueRamulator(Device_Ptr device, LayerType layer_type,
 
 ExecStatus getIdealMemoryStatus(Device_Ptr device, ProcessorType processor_type,
                           DRAMRequestType dram_request_type, Tensor_Ptr tensor) {
-  
+
   ExecStatus exec_status;
   long total_size = tensor->getSize();
   device->run_ideal(dram_request_type, tensor);
-  exec_status = device->dram_interface->getExecStatus(); 
+  exec_status = device->dram_interface->getExecStatus();
   return exec_status;
 };
 

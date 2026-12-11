@@ -8,6 +8,7 @@
 #include <iostream>
 #include <iomanip>
 #include "hardware/stat.h"
+#include "hardware/layer_impl.h"
 #include "model/model.h"
 #include "model/util.h"
 #include "module/layer.h"
@@ -121,6 +122,31 @@ int main(int argc, char *argv[]) {
     config["system"]["hbm_oversubscribe_fraction"].as<double>(0.0);   
   system_config.hbf_flush_threshold =
     config["system"]["hbf_flush_threshold"].as<double>(0.75); 
+  // HBF read latency, flash parallelism and the LHB (redo R2/R3). Defaults
+  // reproduce the 28 Sep behaviour: no t_R, ideal (bandwidth-only) flash.
+  system_config.hbf_read_latency =
+      config["system"]["hbf_read_latency_us"].as<double>(0.0) * 1e-6;
+  system_config.use_lhb = config["system"]["use_lhb"].as<bool>(false);
+  system_config.lhb_capacity =
+      config["system"]["lhb_capacity_mb"].as<double>(0.0) * 1024 * 1024;
+  system_config.hbf_parallel_model =
+      config["system"]["hbf_parallel_model"].as<std::string>("ideal");
+  assertTrue(system_config.hbf_parallel_model == "ideal" ||
+                 system_config.hbf_parallel_model == "plane",
+             "hbf_parallel_model must be ideal or plane");
+  system_config.hbf_planes_per_die =
+      config["system"]["hbf_planes_per_die"].as<int>(64);
+  system_config.hbf_page_bytes =
+      config["system"]["hbf_page_kb"].as<double>(4.0) * 1024;
+  system_config.hbf_multiplane = config["system"]["hbf_multiplane"].as<int>(1);
+  system_config.hbf_inflight_per_die =
+      config["system"]["hbf_inflight_per_die_kb"].as<double>(0.0) * 1024;
+  system_config.weight_layout =
+      config["system"]["weight_layout"].as<std::string>("striped");
+  system_config.shared_kv_layout =
+      config["system"]["shared_kv_layout"].as<std::string>("striped");
+  system_config.priv_kv_layout =
+      config["system"]["priv_kv_layout"].as<std::string>("striped");
   // Memory-link timing model, consumed by h3MemoryDuration():
   //   independent  -> tiers overlap,  max(hbm, hbf)
   //   cascaded /
@@ -196,6 +222,10 @@ int main(int argc, char *argv[]) {
     system_config.use_hbf = (hbf_dies_tot > 0);
     system_config.num_cube = (int)(hbm_dies_tot / dies);
     system_config.num_hbf_cube = (int)(hbf_dies_tot / dies);
+    // Flash geometry for the plane model and the LHB (one LHB per HBF site).
+    system_config.hbf_num_dies = hbf_dies_tot;
+    system_config.hbf_num_sites =
+        (arch == "cascaded" || arch == "shared_base") ? hbm_sites : hbf_sites;
 
     assertTrue(slots <= system_config.shoreline_slots,
                "architecture exceeds shoreline budget");
@@ -215,6 +245,29 @@ int main(int argc, char *argv[]) {
            shared_bw > 0 ? "both tiers share one link" : "tiers have separate paths");
     printf("+================================================================+\n\n");
     use_hbf = system_config.use_hbf;   // local drives the memory-check path below
+  }
+  if (system_config.use_hbf) {
+    // One line that records the flash model of this run (redo R2/R3).
+    const SystemConfig& c = system_config;
+    int sites = c.hbf_num_sites > 0 ? c.hbf_num_sites : c.num_hbf_cube;
+    hw_metric rated = c.hbf_bandwidth * c.hbf_bandwidth_scale;
+    hw_metric eq1_per_site = sites > 0 ? 2.0 * rated / sites * c.hbf_read_latency : 0;
+    printf("[HBF-MODEL] model %s, t_R %.1f us, LHB %s, dies %ld, sites %d, "
+           "rated %.3f TB/s\n",
+           c.hbf_parallel_model.c_str(), c.hbf_read_latency * 1e6,
+           c.use_lhb ? "on" : "off", c.hbf_num_dies, sites, rated / 1e12);
+    if (c.hbf_parallel_model == "plane" && c.hbf_read_latency > 0) {
+      hw_metric round = hbfRoundBytes(c);
+      printf("[HBF-MODEL] %d planes/die x %d pages x %.0f B: round %.2f MiB, "
+             "achievable %.3f TB/s\n",
+             c.hbf_planes_per_die, std::max(1, c.hbf_multiplane), c.hbf_page_bytes,
+             round / 1048576.0, round / c.hbf_read_latency / 1e12);
+    }
+    if (c.use_lhb)
+      printf("[LHB] per site: Eq.1 size %.2f MB, configured %s\n", eq1_per_site / 1e6,
+             c.lhb_capacity > 0
+                 ? (std::to_string(c.lhb_capacity / 1048576.0) + " MiB").c_str()
+                 : "Eq.1 (no cap)");
   }
     if (system_config.experiment_mode == "h3_paper") {
     auto forbid = [&](bool bad, const std::string& what) {

@@ -27,6 +27,24 @@ ExecStatus getIdealMemoryStatus(Device_Ptr device, ProcessorType processor_type,
 // config.use_hbf is false.
 time_ns h3MemoryDuration(SystemConfig config, hw_metric hbm_bytes, hw_metric hbf_bytes);
 
+// Same, with the HBF part's flash time given (from hbfReadNs).
+time_ns h3MemoryDurationHbf(const SystemConfig& config, hw_metric hbm_bytes,
+                            hw_metric hbf_bytes, time_ns hbf_duration);
+
+// Flash geometry seen by one tensor under a layout ("striped", "site", "die").
+struct HbfGeometry {
+  long dies = 1;
+  long planes = 1;
+  hw_metric bandwidth = 0;  // B/s of the link share this layout can use
+};
+HbfGeometry hbfGeometry(const SystemConfig& config, const std::string& layout);
+// Bytes delivered by one read round over all dies (striped).
+hw_metric hbfRoundBytes(const SystemConfig& config);
+// Flash time (ns) of one read: ideal (rated bandwidth) or plane model, with or
+// without the LHB. See hardware_config.h for the settings.
+time_ns hbfReadNs(const SystemConfig& config, hw_metric bytes,
+                  const std::string& layout);
+
 ExecStatus LinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
                               Tensor_Ptr weight, Tensor_Ptr ouptut,
                               bool use_ramulator);

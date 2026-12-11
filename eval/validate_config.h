@@ -52,7 +52,12 @@ inline void validateConfig(const YAML::Node& config) {
       "shared_kv_sparsity", "allreduce_hierarchical", "architecture",
       "shoreline_slots", "dies_per_stack", "hbm_sites", "hbf_sites",
       "hbm_dies_per_site", "hbf_dies_per_site", "link_topology","hbm_oversubscribe_fraction", "nvlink_gen",
-      "infiniband_gen", "distribution", "optimization", "experiment_mode"};
+      "infiniband_gen", "distribution", "optimization", "experiment_mode",
+      // HBF read latency, flash parallelism, LHB (redo R2/R3)
+      "use_lhb", "hbf_read_latency_us", "lhb_capacity_mb",
+      "hbf_parallel_model", "hbf_planes_per_die", "hbf_page_kb",
+      "hbf_multiplane", "hbf_inflight_per_die_kb",
+      "weight_layout", "shared_kv_layout", "priv_kv_layout"};
 
   const std::set<std::string> distribution_keys = {
       "expert_tensor_degree", "none_expert_tensor_degree",

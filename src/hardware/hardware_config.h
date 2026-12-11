@@ -257,6 +257,36 @@ class SystemConfig {
   // Bandwidth of the shared GPU-side link, for topologies where the two
   // tiers do not have independent paths. 0 = unused (independent links).
   hw_metric shared_link_bandwidth = 0.0;
+
+  // ---- HBF read latency, flash parallelism and the LHB (redo step R2/R3) ----
+  // t_R: time for a plane to sense one page into its buffer, in seconds.
+  // 0 = no read latency, i.e. H3's bandwidth-only model.
+  hw_metric hbf_read_latency = 0.0;
+  // Latency hiding buffer (H3 Sec. III-C). In the "ideal" model it hides t_R
+  // completely; in the "plane" model it hides only the first read round.
+  bool use_lhb = false;
+  // LHB size per HBF site in bytes. 0 = H3's Eq. 1 size (2 x BW x t_R), whose
+  // rate cap capacity / (2 t_R) equals the rated bandwidth, so it never binds.
+  hw_metric lhb_capacity = 0.0;
+  // "ideal": flash delivers its rated bandwidth (H3's model).
+  // "plane": a read of P pages over N planes takes ceil(P / (N x multiplane))
+  //          rounds of t_R each (SPLASH Sec. 2.4).
+  std::string hbf_parallel_model = "ideal";
+  int hbf_planes_per_die = 64;      // SPLASH
+  hw_metric hbf_page_bytes = 4096;  // 4 KiB page (SPLASH)
+  int hbf_multiplane = 1;           // pages a plane senses per round
+  // Ideal model without an LHB only: bytes each die can have in flight per
+  // t_R (caps the rate at dies x inflight / t_R). 0 = no cap.
+  hw_metric hbf_inflight_per_die = 0.0;
+  // Derived from the architecture in eval/test.cpp: total HBF dies per GPU and
+  // the number of sites that hold HBF (the LHB is one buffer per site).
+  long hbf_num_dies = 0;
+  int hbf_num_sites = 0;
+  // How a tensor is spread over the flash: "striped" over every die of the
+  // GPU (best case), on one "site", or on one "die".
+  std::string weight_layout = "striped";
+  std::string shared_kv_layout = "striped";
+  std::string priv_kv_layout = "striped";
 };
 
 
