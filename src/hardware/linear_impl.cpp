@@ -35,7 +35,7 @@ ExecStatus LinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
   time_ns compute_duration =
       total_flops / compute_peak_flops * 1000 * 1000 * 1000;
   time_ns memory_duration = h3MemoryDurationHbf(
-      config, hbm_bytes, hbf_bytes, hbfReadNs(config, hbf_bytes, config.weight_layout));
+      config, hbm_bytes, hbf_bytes, hbfReadNsDevice(device, hbf_bytes, config.weight_layout));
 
   ExecStatus exec_status;
   if (input->getSize() == 0) {
@@ -253,7 +253,7 @@ ExecStatus BatchedLinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
   time_ns compute_duration =
       total_flops / compute_peak_flops * 1000 * 1000 * 1000;
   time_ns memory_duration = h3MemoryDurationHbf(
-      config, hbm_bytes, hbf_bytes, hbfReadNs(config, hbf_bytes, config.weight_layout));
+      config, hbm_bytes, hbf_bytes, hbfReadNsDevice(device, hbf_bytes, config.weight_layout));
 
   ExecStatus exec_status;
   if (input->getSize() == 0) {

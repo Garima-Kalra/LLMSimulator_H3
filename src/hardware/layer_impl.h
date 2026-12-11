@@ -44,6 +44,10 @@ hw_metric hbfRoundBytes(const SystemConfig& config);
 // without the LHB. See hardware_config.h for the settings.
 time_ns hbfReadNs(const SystemConfig& config, hw_metric bytes,
                   const std::string& layout);
+// Same for a read by `device` at its current time; applies the idle-aware LHB
+// when lhb_idle_aware is on.
+time_ns hbfReadNsDevice(Device_Ptr device, hw_metric bytes,
+                        const std::string& layout);
 
 ExecStatus LinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
                               Tensor_Ptr weight, Tensor_Ptr ouptut,

@@ -147,6 +147,8 @@ int main(int argc, char *argv[]) {
       config["system"]["shared_kv_layout"].as<std::string>("striped");
   system_config.priv_kv_layout =
       config["system"]["priv_kv_layout"].as<std::string>("striped");
+  system_config.lhb_idle_aware =
+      config["system"]["lhb_idle_aware"].as<bool>(false);
   // Memory-link timing model, consumed by h3MemoryDuration():
   //   independent  -> tiers overlap,  max(hbm, hbf)
   //   cascaded /
@@ -710,6 +712,13 @@ int main(int argc, char *argv[]) {
     std::cout << "[LINEAR BOUND] (device 0) compute_bound_ops="
               << st.linear_compute_bound_ops
               << "  memory_bound_ops=" << st.linear_memory_bound_ops << "\n\n";
+  }
+  {
+    auto dev0 = cluster->get_device(0);
+    if (dev0->config.lhb_idle_aware && dev0->config.use_lhb)
+      printf("[LHB-IDLE] device0: %ld reads, %.3f ms of t_R hidden by idle "
+             "refill (whole run)\n\n",
+             dev0->lhb_aware_reads, dev0->lhb_hidden_ns / 1e6);
   }
 
   // H3 Action Item 2: HBM->HBF private-KV spill traffic, aggregated across

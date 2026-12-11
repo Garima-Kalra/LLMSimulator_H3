@@ -124,6 +124,30 @@ time_ns hbfReadNs(const SystemConfig& config, hw_metric bytes,
   return tr_ns + std::max(transfer_ns, (rounds - 1) * tr_ns);
 }
 
+// Flash time of one read by `device`, using the idle-aware LHB when it is on
+// (redo R9); otherwise the same as hbfReadNs. Updates the flash free time.
+time_ns hbfReadNsDevice(Device_Ptr device, hw_metric bytes,
+                        const std::string& layout) {
+  const SystemConfig& c = device->config;
+  if (bytes <= 0 || !c.use_hbf || !c.use_lhb || !c.lhb_idle_aware ||
+      c.hbf_read_latency <= 0) {
+    return hbfReadNs(c, bytes, layout);
+  }
+  SystemConfig no_lhb = c;
+  no_lhb.use_lhb = false;
+  time_ns t_lhb = hbfReadNs(c, bytes, layout);
+  time_ns t_no = hbfReadNs(no_lhb, bytes, layout);
+  time_ns now = device->get_time();
+  time_ns free_at = device->status.flash_free_at;
+  time_ns idle = std::max(0.0, now - free_at);
+  time_ns hidden = std::min(idle, c.hbf_read_latency * 1e9);
+  time_ns t = std::max(t_lhb, t_no - hidden);
+  device->lhb_hidden_ns += t_no - t;
+  device->lhb_aware_reads++;
+  device->status.flash_free_at = std::max(now, free_at) + t;
+  return t;
+}
+
 ExecStatus issueRamulator(Device_Ptr device, LayerType layer_type,
                           ProcessorType processor_type,
                           DRAMRequestType dram_request_type,

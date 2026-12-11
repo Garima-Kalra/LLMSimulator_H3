@@ -57,7 +57,8 @@ inline void validateConfig(const YAML::Node& config) {
       "use_lhb", "hbf_read_latency_us", "lhb_capacity_mb",
       "hbf_parallel_model", "hbf_planes_per_die", "hbf_page_kb",
       "hbf_multiplane", "hbf_inflight_per_die_kb",
-      "weight_layout", "shared_kv_layout", "priv_kv_layout"};
+      "weight_layout", "shared_kv_layout", "priv_kv_layout",
+      "lhb_idle_aware"};
 
   const std::set<std::string> distribution_keys = {
       "expert_tensor_degree", "none_expert_tensor_degree",

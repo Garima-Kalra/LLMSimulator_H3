@@ -287,6 +287,10 @@ class SystemConfig {
   std::string weight_layout = "striped";
   std::string shared_kv_layout = "striped";
   std::string priv_kv_layout = "striped";
+  // Idle-aware LHB (redo R9): when the flash was idle before a read, it had
+  // time to refill the LHB, so up to t_R of the no-LHB wait is hidden:
+  // t = max(t_with_LHB, t_without_LHB - min(idle, t_R)).
+  bool lhb_idle_aware = false;
 };
 
 

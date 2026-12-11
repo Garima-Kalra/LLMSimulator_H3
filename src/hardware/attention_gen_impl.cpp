@@ -172,7 +172,7 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     hw_metric shared_hbf_bytes = k_cache_shared->in_hbf ? shared_memory_size : 0;
     shared_memory_duration = h3MemoryDurationHbf(
         config, shared_hbm_bytes, shared_hbf_bytes,
-        hbfReadNs(config, shared_hbf_bytes, config.shared_kv_layout));
+        hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout));
   }
 
   if (use_ramulator) {
@@ -311,7 +311,7 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     hw_metric shared_hbf_bytes = v_cache_shared->in_hbf ? shared_memory_size : 0;
     shared_memory_duration = h3MemoryDurationHbf(
         config, shared_hbm_bytes, shared_hbf_bytes,
-        hbfReadNs(config, shared_hbf_bytes, config.shared_kv_layout));
+        hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout));
   }
 
   if (use_ramulator) {
