@@ -418,6 +418,8 @@ int main(int argc, char *argv[]) {
     model_config = llama7bMoE;
   } else if (!model_name.compare("llama3_405B")) {
     model_config = llama3_405B;
+  } else if (!model_name.compare("qwen3_1p7B")) {
+    model_config = qwen3_1p7B;
   } else if (!model_name.compare("grok1")) {
     model_config = grok1;
   } else if (!model_name.compare("deepseekV3")) {

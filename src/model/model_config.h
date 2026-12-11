@@ -144,7 +144,15 @@ static ModelConfig llama3_405B =
     ModelConfig(16384, 128, 126, 128, 8, 131072, 53248, 53248, 1, 1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 128256, false, false, 0.0,
                 "llama3_405B");
 
-static ModelConfig llama4_scout = // 16 Expert 
+// Qwen3-1.7B, dense, BF16. From Hugging Face config.json, revision
+// 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e (the one HBF-Sim traced): hidden 2048,
+// 28 layers, 16 heads, 8 KV heads, head_dim 128, intermediate 6144, vocab 151936.
+// Not modelled: QK-norm, and the tied embedding (the simulator stores two tables).
+static ModelConfig qwen3_1p7B =
+    ModelConfig(2048, 128, 28, 16, 8, 40960, 6144, 6144, 1, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 151936, false, false, 0.0,
+                "qwen3_1p7B");
+
+static ModelConfig llama4_scout = // 16 Expert
     ModelConfig(5120, 128, 48, 40, 8, 10485760, 16384, 8192, 1, 2, 16, 1, 1, 1,
                 3, 0, 0, 0, 0, 0, 202048, false, false, 0.0,"llama4_scout");
       
