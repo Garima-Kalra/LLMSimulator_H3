@@ -122,7 +122,7 @@ int main(int argc, char *argv[]) {
     config["system"]["hbm_oversubscribe_fraction"].as<double>(0.0);   
   system_config.hbf_flush_threshold =
     config["system"]["hbf_flush_threshold"].as<double>(0.75); 
-  // HBF read latency, flash parallelism and the LHB (redo R2/R3). Defaults
+  // HBF read latency, flash parallelism and the LHB. Defaults
   // reproduce the 28 Sep behaviour: no t_R, ideal (bandwidth-only) flash.
   system_config.hbf_read_latency =
       config["system"]["hbf_read_latency_us"].as<double>(0.0) * 1e-6;
@@ -249,7 +249,7 @@ int main(int argc, char *argv[]) {
     use_hbf = system_config.use_hbf;   // local drives the memory-check path below
   }
   if (system_config.use_hbf) {
-    // One line that records the flash model of this run (redo R2/R3).
+    // One line that records the flash model of this run.
     const SystemConfig& c = system_config;
     int sites = c.hbf_num_sites > 0 ? c.hbf_num_sites : c.num_hbf_cube;
     hw_metric rated = c.hbf_bandwidth * c.hbf_bandwidth_scale;

@@ -124,8 +124,8 @@ time_ns hbfReadNs(const SystemConfig& config, hw_metric bytes,
   return tr_ns + std::max(transfer_ns, (rounds - 1) * tr_ns);
 }
 
-// Flash time of one read by `device`, using the idle-aware LHB when it is on
-// (redo R9); otherwise the same as hbfReadNs. Updates the flash free time.
+// Flash time of one read by `device`, using the idle-aware LHB when it is
+// on; otherwise the same as hbfReadNs. Updates the flash free time.
 time_ns hbfReadNsDevice(Device_Ptr device, hw_metric bytes,
                         const std::string& layout) {
   const SystemConfig& c = device->config;

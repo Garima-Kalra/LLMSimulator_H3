@@ -9,17 +9,12 @@ system:
   num_device: 8
   processor_type: GPU
   use_hbf: on
-  hbf_parallel_model: plane
-  hbf_read_latency_us: 20
-  use_lhb: on
-  lhb_idle_aware: on
-  # H3: add High Bandwidth Flash as a second memory tier (weights + shared KV cache)
   hbm_reserve_fraction: 0.0821 # framework/workspace/fragmentation headroom; calibrated to paper Fig.5
   architecture: cascaded
   hbm_sites: 8
   hbf_sites: 0
-  hbm_dies_per_site: 8
-  hbf_dies_per_site: 8
+  hbm_dies_per_site: 12
+  hbf_dies_per_site: 4
   shoreline_slots: 8
   hbf_bandwidth_scale: 1.0 # sensitivity knob, e.g. 0.5 for halved HBF bandwidth
   distribution:
@@ -42,7 +37,7 @@ system:
     decode_mode: on
 
 serving:
-  max_batch_size: 512
+  max_batch_size: 256
   max_process_token: 0
 
 simulation:

@@ -13,13 +13,12 @@ system:
   hbf_read_latency_us: 20
   use_lhb: on
   lhb_idle_aware: on
-  # H3: add High Bandwidth Flash as a second memory tier (weights + shared KV cache)
   hbm_reserve_fraction: 0.0821 # framework/workspace/fragmentation headroom; calibrated to paper Fig.5
   architecture: cascaded
   hbm_sites: 8
   hbf_sites: 0
-  hbm_dies_per_site: 12
-  hbf_dies_per_site: 4
+  hbm_dies_per_site: 8
+  hbf_dies_per_site: 8
   shoreline_slots: 8
   hbf_bandwidth_scale: 1.0 # sensitivity knob, e.g. 0.5 for halved HBF bandwidth
   distribution:

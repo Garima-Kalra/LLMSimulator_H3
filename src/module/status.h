@@ -90,7 +90,7 @@ class StatusBoard {
   time_ns attn_m_ctx_priv = 0, attn_m_ctx_shared = 0;
   double  attn_dbg_n_private = 0, attn_dbg_calls = 0;
 
-  // Idle-aware LHB (redo R9): device time at which the flash finishes its
+  // Idle-aware LHB: device time at which the flash finishes its
   // last read. Resets with device_time at the start of each step.
   time_ns flash_free_at = 0;
 

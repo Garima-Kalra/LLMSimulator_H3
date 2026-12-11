@@ -114,7 +114,7 @@ class Device : public std::enable_shared_from_this<Device> {
   DRAMInterface_Ptr dram_interface;
 
   StatusBoard status;
-  // Idle-aware LHB run totals (redo R9); StatusBoard resets every step.
+  // Idle-aware LHB run totals; StatusBoard resets every step.
   time_ns lhb_hidden_ns = 0;   // flash time saved vs. no LHB
   long lhb_aware_reads = 0;    // HBF reads timed by the idle-aware model
   ModelConfig model_config;

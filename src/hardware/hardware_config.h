@@ -258,7 +258,7 @@ class SystemConfig {
   // tiers do not have independent paths. 0 = unused (independent links).
   hw_metric shared_link_bandwidth = 0.0;
 
-  // ---- HBF read latency, flash parallelism and the LHB (redo step R2/R3) ----
+  // ---- HBF read latency, flash parallelism and the LHB ----
   // t_R: time for a plane to sense one page into its buffer, in seconds.
   // 0 = no read latency, i.e. H3's bandwidth-only model.
   hw_metric hbf_read_latency = 0.0;
@@ -287,7 +287,7 @@ class SystemConfig {
   std::string weight_layout = "striped";
   std::string shared_kv_layout = "striped";
   std::string priv_kv_layout = "striped";
-  // Idle-aware LHB (redo R9): when the flash was idle before a read, it had
+  // Idle-aware LHB: when the flash was idle before a read, it had
   // time to refill the LHB, so up to t_R of the no-LHB wait is hidden:
   // t = max(t_with_LHB, t_without_LHB - min(idle, t_R)).
   bool lhb_idle_aware = false;
