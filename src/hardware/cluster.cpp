@@ -647,7 +647,10 @@ std::vector<Stat> Cluster::runIterationMixed(int iter, std::ofstream &csv) {
         std::vector<int> ids;
         std::vector<long> lens;
         for (size_t si = 0; si < seqs.size(); si++) {
-          ids.push_back((int)si);
+          // The sequence's own id, not its batch slot: a slot is reused when
+          // a request finishes, and the new request must not inherit the old
+          // one's KV residency (in HBF, LRU age).
+          ids.push_back(seqs.at(si)->id);
           lens.push_back((long)seqs.at(si)->current_len);
         }
         get_device(d)->kv_manager().sync_batch(ids, lens);
