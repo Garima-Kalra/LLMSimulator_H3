@@ -110,6 +110,10 @@ class ModelConfig {
   // reproduces the paper's stated behavior, NOT a physical identity --
   // real shared-prefix attention FLOPs do scale with batch size.
   bool cag_amortize_shared_compute = false;
+  // LM head as a tensor-parallel linear layer (vocab split over ne_tp_dg),
+  // charged compute and weight read every step. false = previous behaviour:
+  // full table stored on every device, no cost.
+  bool lm_head_compute = false;
 
   // KV cache (private + shared) can run at a different precision than
   // weights/activations -- e.g. the H3 paper's own numbers only work out

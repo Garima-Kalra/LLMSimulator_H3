@@ -437,6 +437,8 @@ int main(int argc, char *argv[]) {
 
   model_config.e_tp_dg =
       config["system"]["distribution"]["expert_tensor_degree"].as<int>();
+  model_config.lm_head_compute =
+      config["simulation"]["lm_head_compute"].as<bool>(false);
   model_config.ne_tp_dg =
       config["system"]["distribution"]["none_expert_tensor_degree"].as<int>();
 
