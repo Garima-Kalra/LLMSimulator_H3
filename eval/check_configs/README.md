@@ -6,7 +6,9 @@ parallelism, latency hiding buffer (LHB), LHB capacity and idle-aware LHB.
 Common setup: Llama-3.1-405B, 32 x B200 (TP 32, CP 4), cascaded HBM+HBF,
 10M-token shared context, 1,000 input + 1,000 output tokens, 2 decode steps.
 
-Run from `build/`:
+Run all checks from the repository root (after building): `bash eval/check_configs/run_checks.sh`.
+
+Or run one config from `build/`:
 
     ./run ../eval/check_configs/<name>.yaml | grep "^Total:"
 
