@@ -94,9 +94,23 @@ int main(int argc, char *argv[]) {
     fail("No GPU generation information");
   }
 
-  if(use_hbf && gpu_gen != "B200"){
-    fail("H3 (use_hbf) is currently only supported for gpu_gen: B200");
+  // HBF on a GPU other than B200: the flash tier must be given explicitly,
+  // so that B200_H3's values are never used by accident. Used to match
+  // other simulators' setups (e.g. HBF-Sim's A100 model with one HBF stack).
+  if (use_hbf && gpu_gen != "B200") {
+    for (const char* k : {"hbf_bandwidth_gbs", "hbf_capacity_gib", "hbf_stacks"})
+      assertTrue((bool)config["system"][k],
+                 std::string("use_hbf on ") + gpu_gen + " needs system: " + k);
+    system_config.use_hbf = true;
   }
+  if (use_hbf && config["system"]["hbf_bandwidth_gbs"])
+    system_config.hbf_bandwidth =
+        config["system"]["hbf_bandwidth_gbs"].as<double>() * 1e9;
+  if (use_hbf && config["system"]["hbf_capacity_gib"])
+    system_config.hbf_capacity =
+        config["system"]["hbf_capacity_gib"].as<double>() * 1024 * 1024 * 1024;
+  if (use_hbf && config["system"]["hbf_stacks"])
+    system_config.num_hbf_cube = config["system"]["hbf_stacks"].as<int>();
 
   system_config.hbf_bandwidth_scale =
       config["system"]["hbf_bandwidth_scale"].as<double>();
