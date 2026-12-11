@@ -90,6 +90,9 @@ int main(int argc, char *argv[]) {
   else if (gpu_gen == "B200"){
     system_config = use_hbf ? B200_H3 : B200;
   }
+  else if (gpu_gen == "RTXPRO4500"){
+    system_config = RTXPRO4500;
+  }
   else{
     fail("No GPU generation information");
   }
@@ -119,6 +122,16 @@ int main(int argc, char *argv[]) {
   // this is CALIBRATED against the paper's Fig. 5 batch ratios, not derived.
   system_config.hbm_reserve_fraction =
       config["system"]["hbm_reserve_fraction"].as<double>(0.0);
+  // Achievable fraction of the GPU memory's peak bandwidth for streaming
+  // reads (refresh, row and bank timing). Set from a measurement (copy
+  // microbenchmark), never fitted to the result being validated.
+  // Default 1.0 = previous behaviour (peak). Applied to the GPU's own
+  // memory only, before the architecture split below.
+  {
+    double eff = config["system"]["hbm_bandwidth_efficiency"].as<double>(1.0);
+    assertTrue(eff > 0.0 && eff <= 1.0, "hbm_bandwidth_efficiency must be in (0, 1]");
+    system_config.memory_bandwidth *= eff;
+  }
   // Multi-node AllReduce model: false = flat ring gated by the inter-node
   // fabric (paper's stated "ring all-reduce"); true = hierarchical/NCCL-style.
   system_config.allreduce_hierarchical =

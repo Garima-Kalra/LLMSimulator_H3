@@ -468,4 +468,23 @@ static SystemConfig B200_H3 = [] {
   return config;
 }();
 
+// NVIDIA RTX PRO 4500 Blackwell (the lab GPU), single device, GDDR7.
+// Read from the card (torch / nvidia-smi): 82 SMs, boost 2,407 MHz, 256-bit
+// bus at 14,001 MHz (28 Gb/s GDDR7) -> 896 GB/s, 32 GB (31.36 GiB usable).
+// BF16 dense peak assumed 82 SM x 1,024 FLOP/clk x 2.407 GHz = 202 TFLOPS
+// (measured cuBLAS 8192^3 GEMM: 152.5). Interconnect fields are unused with
+// one device. No cycle-level DRAM model (use_ramulator is refused).
+static SystemConfig RTXPRO4500 = [] {
+  SystemConfig config = H100;
+  config.gpu_gen = "RTXPRO4500";
+  config.num_node = 1;
+  config.num_device = 1;
+  config.compute_peak_flops = 82.0 * 1024 * 2.407e9;
+  config.memory_bandwidth = 896.0 * 1000 * 1000 * 1000;
+  config.memory_capacity = 32.0 * 1000 * 1000 * 1000;
+  config.num_cube = 1;
+  config.gpu_tdp = 200.0;
+  return config;
+}();
+
 }  // namespace llm_system

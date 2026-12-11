@@ -48,7 +48,7 @@ inline void validateConfig(const YAML::Node& config) {
 
   const std::set<std::string> system_keys = {
       "gpu_gen", "num_node", "num_device", "processor_type", "use_hbf",
-      "hbf_bandwidth_scale", "hbm_reserve_fraction", "attn_compute_efficiency",
+      "hbf_bandwidth_scale", "hbm_reserve_fraction", "hbm_bandwidth_efficiency", "attn_compute_efficiency",
       "shared_kv_sparsity", "allreduce_hierarchical", "architecture",
       "shoreline_slots", "dies_per_stack", "hbm_sites", "hbf_sites",
       "hbm_dies_per_site", "hbf_dies_per_site", "link_topology","hbm_oversubscribe_fraction", "nvlink_gen",

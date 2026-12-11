@@ -37,6 +37,14 @@ Device::Device(SystemConfig config, int device_total_rank, Cluster_ptr cluster)
   else if(config.gpu_gen == "B100" || config.gpu_gen == "B200"){
     dram_cfg_path = "./dram_config_HBM3E_192GB.yaml";
   }
+  else {
+    // No cycle-level DRAM model for this GPU (A100, RTX PRO 4500, ...).
+    // The interface is still constructed but never used with the
+    // analytical (ideal) memory model, so any valid config serves.
+    assertTrue(!config.use_ramulator,
+               "use_ramulator needs a DRAM model; only H100, B100, B200 have one");
+    dram_cfg_path = "./dram_config_HBM3_80GB.yaml";
+  }
   YAML::Node cfg = YAML::LoadFile(dram_cfg_path);
 
   double memory_scale_factor = 0;
