@@ -13,7 +13,7 @@
 
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
-OUT=configs_h3/p2_reserve
+OUT=configs/h3/p2_reserve
 mkdir -p "$OUT"
 
 R_1M="0.05 0.06 0.07 0.08 0.0821 0.09 0.10 0.12"
@@ -30,22 +30,22 @@ gen () {   # $1 src config   $2 reserve   $3 tag
 
 echo "1M (8 GPUs): baseline + H3 at each reserve fraction"
 for r in $R_1M; do
-  gen configs_h3/run14_1M_hbmonly_cal.yaml    "$r" 1M_hbmonly
-  gen configs_h3/run15_1M_h3_fullbw_cal.yaml  "$r" 1M_h3
+  gen configs/h3/run14_1M_hbmonly_cal.yaml    "$r" 1M_hbmonly
+  gen configs/h3/run15_1M_h3_fullbw_cal.yaml  "$r" 1M_h3
 done
 
 echo
 echo "10M (32 GPUs): both collectives, at 8.21 / 10 / 12 percent"
 for r in $R_10M; do
-  gen configs_h3/run17_10M_hbmonly_cal.yaml   "$r" 10M_hbmonly_flat
-  gen configs_h3/run17_10M_hbmonly_calh.yaml  "$r" 10M_hbmonly_hier
-  gen configs_h3/run18_10M_h3_fullbw_cal.yaml "$r" 10M_h3_flat
-  gen configs_h3/run18_10M_h3_fullbw_calh.yaml "$r" 10M_h3_hier
+  gen configs/h3/run17_10M_hbmonly_cal.yaml   "$r" 10M_hbmonly_flat
+  gen configs/h3/run17_10M_hbmonly_calh.yaml  "$r" 10M_hbmonly_hier
+  gen configs/h3/run18_10M_h3_fullbw_cal.yaml "$r" 10M_h3_flat
+  gen configs/h3/run18_10M_h3_fullbw_calh.yaml "$r" 10M_h3_hier
 done
 
 echo
 echo "$(ls "$OUT" | wc -l) configs in $OUT"
 echo "Sanity: only hbm_reserve_fraction differs from the Phase 1 source."
-diff <(sed '/hbm_reserve_fraction/d' configs_h3/run15_1M_h3_fullbw_cal.yaml) \
+diff <(sed '/hbm_reserve_fraction/d' configs/h3/run15_1M_h3_fullbw_cal.yaml) \
      <(sed '/hbm_reserve_fraction/d' "$OUT/1M_h3_r12.yaml") \
   && echo "  confirmed: no other key differs"

@@ -3,7 +3,7 @@
 Figs. 5 and 6, so simulated vs. paper deviation is visible at a glance.
 
 Usage:
-    python3 plot_results.py [results.log]
+    python3 scripts/plot_results.py [results.log]   (run from the repo root)
 
 Produces two PNGs in the current directory:
     fig5_batch_size.png       -- max batch size, HBM-only vs H3 (paper Fig. 5 style)
@@ -140,7 +140,7 @@ def plot_fig5(rows, contexts):
     fig.suptitle("H3 vs. HBM-only: Maximum Batch Size (cf. paper Fig. 5)",
                  fontsize=14, color=INK, y=1.02)
     fig.tight_layout()
-    fig.savefig("fig5_batch_size.png", dpi=180, bbox_inches="tight")
+    fig.savefig("results/fig5_batch_size.png", dpi=180, bbox_inches="tight")
     print("Wrote fig5_batch_size.png")
 
 
@@ -231,7 +231,7 @@ def plot_fig6(rows, contexts):
     fig.suptitle("H3 vs. HBM-only: Throughput & Throughput/Power (cf. paper Fig. 6)",
                  fontsize=14, color=INK, y=1.14)
     fig.tight_layout()
-    fig.savefig("fig6_throughput_power.png", dpi=180, bbox_inches="tight")
+    fig.savefig("results/fig6_throughput_power.png", dpi=180, bbox_inches="tight")
     print("Wrote fig6_throughput_power.png")
 
 

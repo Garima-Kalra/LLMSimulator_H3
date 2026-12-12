@@ -10,7 +10,7 @@ mkdir -p "$OUT"
 cd "$ROOT/build" || { echo "ERROR: no build/ directory. Build first."; exit 1; }
 [ -x ./run ] || { echo "ERROR: ./run not found. Build first."; exit 1; }
 
-cfgs=$(ls "$ROOT"/configs_h3/arch_*.yaml 2>/dev/null)
+cfgs=$(ls "$ROOT"/configs/h3/arch_*.yaml 2>/dev/null)
 [ -n "$cfgs" ] || { echo "ERROR: no arch_*.yaml. Run gen_arch_configs.sh."; exit 1; }
 
 # The results.log header is written once, so a stale header from an older

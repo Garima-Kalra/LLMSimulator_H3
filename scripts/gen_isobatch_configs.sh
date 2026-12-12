@@ -33,7 +33,7 @@ DESIGNS="casc_8H8F shbase_4d4d side_4H4F hbfonly_1H7F"
 
 made=0
 for d in $DESIGNS; do
-  src="configs_h3/arch_$d.yaml"
+  src="configs/h3/arch_$d.yaml"
   [ -f "$src" ] || { echo "MISSING: $src (run gen_arch_configs.sh first)"; exit 1; }
   grep -q "^  hbm_reserve_fraction:" "$src" || {
     echo "ERROR: $src has no explicit hbm_reserve_fraction."
@@ -41,7 +41,7 @@ for d in $DESIGNS; do
     echo "       comparable with the calibrated replication runs."; exit 1; }
 
   for b in $BATCHES; do
-    out="configs_h3/iso${b}_$d.yaml"
+    out="configs/h3/iso${b}_$d.yaml"
     sed "s/^  max_batch_size: .*/  max_batch_size: $b # ISO-BATCH: pinned, capacity effect removed/" \
         "$src" > "$out"
     printf '  %-34s batch %s\n' "$(basename "$out")" "$b"
@@ -51,5 +51,5 @@ done
 
 echo
 echo "Generated $made iso-batch configs."
-echo "Run:      for f in configs_h3/iso*.yaml; do (cd build && ./run \"../\$f\"); done"
+echo "Run:      for f in configs/h3/iso*.yaml; do (cd build && ./run \"../\$f\"); done"
 echo "Expect:   HBF-only at batch 725 reports OOM -- that is the result, not a failure."

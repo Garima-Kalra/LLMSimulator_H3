@@ -698,7 +698,7 @@ int main(int argc, char *argv[]) {
   // H3: aggregate throughput from stat_list and append one row to
   // results.log, so a comparison across HBM-only vs H3 runs (batch size,
   // throughput, throughput-per-power) can be reconstructed later without
-  // re-parsing every run's stdout/CSV by hand. See extract_results.py.
+  // re-parsing every run's stdout/CSV by hand. See scripts/extract_results.py.
   // Only "t2t" entries are the per-decode-step stats (one per scheduler
   // tick that actually processed a batch; runIteration's stat_list also
   // carries "e2e"/"sum" bookkeeping entries from addLatency() with

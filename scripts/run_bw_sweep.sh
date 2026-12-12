@@ -22,7 +22,7 @@ CONFIGS=(
 
 for entry in "${CONFIGS[@]}"; do
   set -- $entry
-  cfg="$ROOT/configs_h3/$1"; label=$2
+  cfg="$ROOT/configs/h3/$1"; label=$2
   [ -f "$cfg" ] || { echo "SKIP $label: $1 not found"; continue; }
 
   scale=$(grep -m1 hbf_bandwidth_scale "$cfg" | awk '{print $2}')

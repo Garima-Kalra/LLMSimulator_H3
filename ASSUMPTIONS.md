@@ -1,7 +1,7 @@
 # H3 replication: paper facts vs. simulator assumptions
 
 This documents, for every number the H3 replication (`results.log`,
-`extract_results.py`, `plot_results.py`) depends on, whether it comes
+`scripts/extract_results.py`, `scripts/plot_results.py`) depends on, whether it comes
 directly from the paper or is an assumption I made because the paper's own
 (closed-source, "in-house") simulator internals aren't published. Read this
 before citing the results as validated against the paper.
@@ -210,7 +210,7 @@ have consumed the last validation and turned this into curve-fitting.
 ## Results: what replicates and what doesn't
 
 All 13 runs are in `results.log`, both cost models, every scenario
-(`python3 extract_results.py` regenerates this table). Ratios are
+(`python3 scripts/extract_results.py` regenerates this table). Ratios are
 H3 ÷ HBM-only within the same cost model.
 
 ### Headline: paper-aligned cost model + calibrated reserve
@@ -281,12 +281,12 @@ cd build && cmake .. && make -j
 # paper-aligned model (headline result)
 for c in run14_1M_hbmonly_cal run15_1M_h3_fullbw_cal run16_1M_h3_halfbw_cal \
          run17_10M_hbmonly_cal run18_10M_h3_fullbw_cal run19_10M_h3_halfbw_cal; do
-  ./run ../configs_h3/$c.yaml
+  ./run ../configs/h3/$c.yaml
 done
 # 10M under the alternative (hierarchical) collective : run17..run19_calh
 # uncalibrated paper-aligned model : run8..run13
 # codebase-original model (contrast) : run1..run7
-cd .. && python3 extract_results.py && python3 plot_results.py
+cd .. && python3 scripts/extract_results.py && python3 scripts/plot_results.py
 ```
 
 1M runs take ~1 min each; 10M/32-GPU runs ~3.5 min each.

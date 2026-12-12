@@ -15,13 +15,13 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-BASE="${1:-configs_h3/sweep_10M_h3_bw100.yaml}"
+BASE="${1:-configs/h3/sweep_10M_h3_bw100.yaml}"
 [ -f "$BASE" ] || { echo "ERROR: base config not found: $BASE"; exit 1; }
 grep -q "^  use_hbf:" "$BASE" || {
   echo "ERROR: '$BASE' has no '  use_hbf:' line to anchor the insert."; exit 1; }
 
 mk () {  # name arch hbm_sites hbf_sites hbm_dies hbf_dies
-  f="configs_h3/arch_$1.yaml"
+  f="configs/h3/arch_$1.yaml"
   cp "$BASE" "$f"
   sed -i "/^  use_hbf:/a\\
 \\  architecture: $2\\
@@ -53,5 +53,5 @@ for h in 7 6 5 4 3 2 1; do
 done
 
 echo
-echo "Generated $(ls configs_h3/arch_*.yaml | wc -l) configs."
-echo "Sanity check one:  grep -A6 '^  use_hbf:' configs_h3/arch_shbase_4d4d.yaml"
+echo "Generated $(ls configs/h3/arch_*.yaml | wc -l) configs."
+echo "Sanity check one:  grep -A6 '^  use_hbf:' configs/h3/arch_shbase_4d4d.yaml"

@@ -9,8 +9,8 @@ mkdir -p "$RAW"
 cp results.log "$RAW/results_before_sweep.log" 2>/dev/null || true
 
 cd build
-n=0; total=$(ls ../configs_h3/p2_reserve/*.yaml | wc -l)
-for f in ../configs_h3/p2_reserve/*.yaml; do
+n=0; total=$(ls ../configs/h3/p2_reserve/*.yaml | wc -l)
+for f in ../configs/h3/p2_reserve/*.yaml; do
   name=$(basename "$f" .yaml); n=$((n+1))
   printf '[%2d/%2d] %-28s ' "$n" "$total" "$name"
   ./run "$f" > "../$RAW/$name.log" 2>&1 || true

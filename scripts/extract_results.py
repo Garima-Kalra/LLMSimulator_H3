@@ -2,7 +2,7 @@
 """Compare LLMSimulator H3 results.log against the H3 paper's reported figures.
 
 Usage:
-    python3 extract_results.py [results.log]
+    python3 scripts/extract_results.py [results.log]   (run from the repo root)
 
 Reads the CSV rows appended by eval/test.cpp (one row per run: config +
 final batch size + throughput + power), pairs up matching HBM-only / H3

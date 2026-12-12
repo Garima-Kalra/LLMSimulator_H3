@@ -29,8 +29,8 @@ set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-BASE_H3="configs_h3/run18_10M_h3_fullbw_calh.yaml"
-BASE_HBM="configs_h3/run17_10M_hbmonly_calh.yaml"
+BASE_H3="configs/h3/run18_10M_h3_fullbw_calh.yaml"
+BASE_HBM="configs/h3/run17_10M_hbmonly_calh.yaml"
 for f in "$BASE_H3" "$BASE_HBM"; do
   [ -f "$f" ] || { echo "MISSING: $f"; exit 1; }
 done
@@ -44,7 +44,7 @@ for e in $EFFS; do
   tag=$(echo "$e" | tr -d '.')
   for base in "$BASE_H3" "$BASE_HBM"; do
     stem=$(basename "$base" .yaml)
-    out="configs_h3/eff${tag}_${stem}.yaml"
+    out="configs/h3/eff${tag}_${stem}.yaml"
     sed -e "s/^  cag_amortize_shared_compute: .*/  cag_amortize_shared_compute: false # SWEEP: per-sequence compute, honest scaling/" \
         "$base" > "$out"
     # insert the efficiency knob under system:
@@ -58,7 +58,7 @@ done
 echo
 echo "Generated $made configs (H3 and HBM-only at each efficiency)."
 echo
-echo "Run:  for f in configs_h3/eff*.yaml; do (cd build && ./run \"../\$f\"); done"
+echo "Run:  for f in configs/h3/eff*.yaml; do (cd build && ./run \"../\$f\"); done"
 echo
 echo "Then for each efficiency compute  (batch_H3/time_H3) / (batch_HBM/time_HBM)."
 echo "The efficiency at which that ratio crosses 1.0 is the threshold to report."

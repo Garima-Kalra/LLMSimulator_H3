@@ -25,7 +25,7 @@ echo "Setting hbm_reserve_fraction = $FRAC in every config that lacks it."
 echo
 
 added=0; already=0
-for f in configs_h3/*.yaml config.yaml; do
+for f in configs/h3/*.yaml config.yaml; do
   [ -f "$f" ] || continue
   if grep -q "^  hbm_reserve_fraction:" "$f"; then
     cur=$(grep "^  hbm_reserve_fraction:" "$f" | awk '{print $2}')
@@ -44,4 +44,4 @@ echo
 echo "$added added, $already already explicit."
 echo
 echo "Verify no config is left implicit:"
-echo "  grep -L 'hbm_reserve_fraction' configs_h3/*.yaml"
+echo "  grep -L 'hbm_reserve_fraction' configs/h3/*.yaml"
