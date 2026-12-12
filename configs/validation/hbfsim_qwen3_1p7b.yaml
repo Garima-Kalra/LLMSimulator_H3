@@ -1,0 +1,65 @@
+# Qwen3-1.7B decode step matched to HBF-Sim's published run
+# (github.com/jager197/accel-sim-hbf, artifact/configs/qwen3.config):
+# A100-class GPU, weights in one HBF stack (16 x 192 GB/s, 512 subarrays,
+# 4 KiB pages, t_R 15 us), batch 1, 29-token context, BF16.
+# HBF-Sim reference: 249.95 ms per step. See docs/validation.md.
+model:
+  model_name: qwen3_1p7B
+system:
+  gpu_gen: A100
+  nvlink_gen: 4             # unused with 1 GPU; only 4 or 5 accepted
+  infiniband_gen: 400
+  num_node: 1
+  num_device: 1
+  processor_type: GPU
+  use_hbf: on
+  hbf_bandwidth_gbs: 3072  # 16 channels x 192 GB/s, one stack
+  hbf_capacity_gib: 512    # HBF-Sim hbf_size 549755813888 B
+  hbf_stacks: 1
+  hbf_parallel_model: plane
+  hbf_planes_per_die: 64   # 8 dies x 64 = 512 = HBF-Sim subarrays (all active)
+  hbf_page_kb: 4
+  hbf_read_latency_us: 15  # 22680 DRAM ticks at 1512 MHz
+  use_lhb: off             # HBF-Sim has no LHB
+  hbm_reserve_fraction: 0.0
+  hbf_bandwidth_scale: 1.0
+  distribution:
+    expert_tensor_degree: 1
+    none_expert_tensor_degree: 1
+    context_parallel_degree: 1
+  optimization:
+    parallel_execution: off
+    hetero_subbatch: off
+    disagg_system: off
+    use_low_unit_moe_only: off
+    use_ramulator: off
+    compressed_kv: off
+    use_absorb: off
+    use_flash_mla: off
+    use_flash_attention: on
+    # (cag key not needed: context_window 0)
+    reuse_kv_cache: off
+    kv_cache_reuse_rate: 0.0
+    prefill_mode: off
+    decode_mode: on
+serving:
+  max_batch_size: 1
+  max_process_token: 0
+simulation:
+  data: synthesis
+  input_len: 29
+  output_len: 4
+  context_window: 0
+  lm_head_compute: true
+  precision_byte: 2
+  fp8_compute_doubling: off
+  kv_cache_precision_byte: 2
+  skewness: 0.0
+  iter: 2
+  exit_out_of_memory: off
+  mem_cap_limit: on
+log:
+  print_log: off
+  export_gantt: off
+  output_directory: ../data/
+  gantt_directory: ./gantt

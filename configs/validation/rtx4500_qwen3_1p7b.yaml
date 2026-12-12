@@ -1,0 +1,57 @@
+# Qwen3-1.7B decode on the RTX PRO 4500 (GDDR7 only), compared with vLLM
+# (scripts/validation/vllm_decode_sweep.py). Base point: batch 1, 29-token
+# context; scripts/validation/run_qwen3_sweeps.sh varies batch and context.
+# hbm_bandwidth_efficiency 0.823 = measured 1 GiB copy, 737 of 896 GB/s.
+model:
+  model_name: qwen3_1p7B
+system:
+  gpu_gen: RTXPRO4500
+  nvlink_gen: 4             # unused with 1 GPU; only 4 or 5 accepted
+  infiniband_gen: 400
+  num_node: 1
+  num_device: 1
+  processor_type: GPU
+  use_hbf: off
+  hbm_reserve_fraction: 0.0
+  hbm_bandwidth_efficiency: 0.823  # measured copy: 737 of 896 GB/s
+  hbf_bandwidth_scale: 1.0
+  distribution:
+    expert_tensor_degree: 1
+    none_expert_tensor_degree: 1
+    context_parallel_degree: 1
+  optimization:
+    parallel_execution: off
+    hetero_subbatch: off
+    disagg_system: off
+    use_low_unit_moe_only: off
+    use_ramulator: off
+    compressed_kv: off
+    use_absorb: off
+    use_flash_mla: off
+    use_flash_attention: on
+    # (cag key not needed: context_window 0)
+    reuse_kv_cache: off
+    kv_cache_reuse_rate: 0.0
+    prefill_mode: off
+    decode_mode: on
+serving:
+  max_batch_size: 1
+  max_process_token: 0
+simulation:
+  data: synthesis
+  input_len: 29
+  output_len: 4
+  context_window: 0
+  lm_head_compute: true
+  precision_byte: 2
+  fp8_compute_doubling: off
+  kv_cache_precision_byte: 2
+  skewness: 0.0
+  iter: 2
+  exit_out_of_memory: off
+  mem_cap_limit: on
+log:
+  print_log: off
+  export_gantt: off
+  output_directory: ../data/
+  gantt_directory: ./gantt
