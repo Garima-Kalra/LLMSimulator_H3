@@ -18,3 +18,7 @@ nohup.out
 
 # Research-paper PDFs are publisher/author copyright: keep them out of this public repo
 docs/literature/**/*.pdf
+
+# Simulator per-step CSVs (configs write to ../data/); keep the folder only
+data/*
+!data/.gitkeep
