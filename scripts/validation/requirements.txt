@@ -1,0 +1,4 @@
+# Real-GPU validation (scripts/validation/vllm_decode_sweep.py).
+# Python 3.12; vLLM 0.35.0 brings PyTorch 2.14 built for CUDA 13.0 (needs an
+# NVIDIA driver with CUDA 13.0 support). Exact versions used: requirements-lock.txt.
+vllm==0.35.0

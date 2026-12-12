@@ -100,9 +100,40 @@ interleave and the page buffers thrash. LLMSimulator assumes every sensed
 page is fully used and all planes stay busy, so **its flash rate is an upper
 bound**. A model term for requests in flight and page use is pending.
 
+## Validation environment
+
+Third-party tools are not part of this repository; the repository holds the
+patches, pinned versions and setup scripts that rebuild them.
+
+| Tool | Version used | Set up with |
+|---|---|---|
+| GPU, driver | RTX PRO 4500 Blackwell (sm_120), driver 580.178.04 (CUDA 13.0) | — |
+| CUDA toolkit | 12.8 (`/usr/local/cuda-12.8`; sm_120 needs ≥ 12.8) | — |
+| vLLM | 0.35.0 with PyTorch 2.14 (CUDA 13.0 build), Python 3.12 | `pip install -r scripts/validation/requirements.txt` (exact: `requirements-lock.txt`) |
+| HBF-Sim | [jager197/accel-sim-hbf](https://github.com/jager197/accel-sim-hbf) commit `14753a5` + `patch/hbfsim_sm120.patch` | `scripts/validation/setup_hbfsim.sh` |
+| NVBit + Accel-Sim tracer (only to capture new traces) | NVBit 1.8.2, tracer built for sm_120 | `scripts/validation/setup_nvbit_tracer.sh` |
+| Ramulator2 | submodule `b526286` + `patch/ramulator2_pim.patch` | built with LLMSimulator |
+| Model | Qwen/Qwen3-1.7B, revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` | `hf download Qwen/Qwen3-1.7B --revision <rev>` (not gated) |
+
+Notes:
+
+- vLLM's default FlashAttention kernels ship PTX newer than driver 580
+  accepts (`cudaErrorUnsupportedPtxVersion`); the sweep uses
+  `--backend TRITON_ATTN`. Set `CUDA_HOME` to CUDA 12.8 so vLLM's JIT
+  kernels find a Blackwell-capable `nvcc`.
+- `patch/hbfsim_sm120.patch` (5 lines) makes HBF-Sim accept traces captured
+  on sm_120 GPUs, using its Ampere opcode table plus the two opcodes it
+  lacks (LDCU → ULDC, VIMNMX → IMNMX). It is not needed for the bundled
+  Qwen3 trace (captured on sm_86), and HBF-Sim's published Qwen3 result is
+  reproduced exactly with it applied.
+
 ## Reproducing
 
 ```bash
+# Tools (once)
+bash scripts/validation/setup_hbfsim.sh ~/tools/accel-sim-hbf
+python3 -m venv ~/venvs/vllm && ~/venvs/vllm/bin/pip install -r scripts/validation/requirements.txt
+
 # LLMSimulator side (from the repo root, after building)
 bash scripts/validation/run_qwen3_sweeps.sh rtx   # real-GPU comparison grid
 bash scripts/validation/run_qwen3_sweeps.sh hbm   # analytical vs Ramulator2
