@@ -1,10 +1,20 @@
+# Build output
 build/
-__pycache__/
-.venv/
 ext/
-build/
+
+# Python environments and caches (machine-specific, never committed)
+venv/
+.venv/
+__pycache__/
+
+# Run output and logs
 log/
 *.log
+results.log.*
+nohup.out
+
+# Archives
+*.zip
 
 # Research-paper PDFs are publisher/author copyright: keep them out of this public repo
 docs/literature/**/*.pdf
