@@ -1,3 +1,4 @@
+#include "common/mem_trace.h"
 #include <yaml-cpp/yaml.h>
 #include "validate_config.h"
 
@@ -671,6 +672,20 @@ int main(int argc, char *argv[]) {
   if (out_of_memory && config["simulation"]["exit_out_of_memory"].as<bool>()) {
     std::cout << "Out of Memory: " << file_name << std::endl;
     return 0;
+  }
+  // Memory trace (log: mem_trace*). Off by default; never changes timing.
+  {
+    bool trace_on = config["log"]["mem_trace"].as<bool>(false);
+    std::string trace_path =
+        config["log"]["mem_trace_path"].as<std::string>("mem_trace.csv");
+    int trace_steps = config["log"]["mem_trace_steps"].as<int>(1);
+    int trace_device = config["log"]["mem_trace_device"].as<int>(0);
+    assertTrue(trace_steps >= 1, "mem_trace_steps must be >= 1");
+    MemTrace::get().configure(trace_on, trace_path, trace_steps, trace_device,
+                              system_config.hbf_page_bytes);
+    if (trace_on)
+      printf("[MEM-TRACE] writing %s (steps %d, device %d)\n", trace_path.c_str(),
+             trace_steps, trace_device);
   }
   scheduler->getActualArrivalTime(total_iter);
   stat_list = cluster->runIteration(total_iter, file_name);

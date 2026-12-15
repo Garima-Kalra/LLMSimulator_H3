@@ -4,6 +4,7 @@
 #include "dram/dram_interface.h"
 #include "dram/dram_request.h"
 #include "hardware/layer_impl.h"
+#include "common/mem_trace.h"
 #include "module/tensor.h"
 
 namespace llm_system {
@@ -155,6 +156,12 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     }
   }
 
+  // Memory trace: private part of the score phase (Q + private K, HBM). Its
+  // time is set after the Ramulator2 block below, which replaces it in
+  // use_ramulator mode; the parts are written there, private first.
+  MemTracePart trace_private_k{"kv_private_k", "HBM", "-", "R", total_memory_size, 0};
+  MemTracePart trace_shared_k;
+  double trace_bytes_before_ctx = 0;
   time_ns shared_memory_duration = 0;
   if (cag) {
     hw_metric shared_memory_size = 1.0 * num_kv_heads * head_dim * shared_kv_cache_len * kv_precision;
@@ -170,9 +177,14 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     exec_status += temp;
     hw_metric shared_hbm_bytes = k_cache_shared->in_hbf ? 0 : shared_memory_size;
     hw_metric shared_hbf_bytes = k_cache_shared->in_hbf ? shared_memory_size : 0;
+    time_ns shared_flash_ns =
+        hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout);
     shared_memory_duration = h3MemoryDurationHbf(
-        config, shared_hbm_bytes, shared_hbf_bytes,
-        hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout));
+        config, shared_hbm_bytes, shared_hbf_bytes, shared_flash_ns);
+    trace_shared_k = {"kv_shared_k", k_cache_shared->in_hbf ? "HBF" : "HBM",
+                      k_cache_shared->in_hbf ? config.shared_kv_layout : "-", "R",
+                      shared_memory_size,
+                      k_cache_shared->in_hbf ? shared_flash_ns : shared_memory_duration};
   }
 
   if (use_ramulator) {
@@ -190,6 +202,9 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     temp = getIdealMemoryStatus(device, ProcessorType::GPU, DRAMRequestType::kRead, k_cache);
     exec_status += temp;
   }
+  trace_private_k.part_ns = accumul_memory_duration;
+  MemTrace::get().addPart(device->device_total_rank, trace_private_k);
+  if (cag) MemTrace::get().addPart(device->device_total_rank, trace_shared_k);
 
   device->status.attn_compute_time += accumul_compute_duration;
   device->status.attn_memory_time += accumul_memory_duration + shared_memory_duration;
@@ -232,6 +247,7 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
   accumul_len = 0;
   accumul_compute_duration = 0;
   accumul_memory_duration = 0;
+  trace_bytes_before_ctx = total_memory_size;
   for (int seq_idx = 0; seq_idx < num_seq; seq_idx++) {
     seq = seq_list.at(seq_idx);
 
@@ -294,6 +310,11 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     }
   }
 
+  // Memory trace: private part of the context phase (private V, HBM); written
+  // after the Ramulator2 block below, as for K.
+  MemTracePart trace_private_v{"kv_private_v", "HBM", "-", "R",
+                               total_memory_size - trace_bytes_before_ctx, 0};
+  MemTracePart trace_shared_v;
   shared_memory_duration = 0;
   if (cag) {
     hw_metric shared_memory_size = 1.0 * num_kv_heads * shared_kv_cache_len * head_dim * kv_precision;
@@ -309,9 +330,14 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     exec_status += temp;
     hw_metric shared_hbm_bytes = v_cache_shared->in_hbf ? 0 : shared_memory_size;
     hw_metric shared_hbf_bytes = v_cache_shared->in_hbf ? shared_memory_size : 0;
+    time_ns shared_flash_ns =
+        hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout);
     shared_memory_duration = h3MemoryDurationHbf(
-        config, shared_hbm_bytes, shared_hbf_bytes,
-        hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout));
+        config, shared_hbm_bytes, shared_hbf_bytes, shared_flash_ns);
+    trace_shared_v = {"kv_shared_v", v_cache_shared->in_hbf ? "HBF" : "HBM",
+                      v_cache_shared->in_hbf ? config.shared_kv_layout : "-", "R",
+                      shared_memory_size,
+                      v_cache_shared->in_hbf ? shared_flash_ns : shared_memory_duration};
   }
 
   if (use_ramulator) {
@@ -329,6 +355,9 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     temp = getIdealMemoryStatus(device, ProcessorType::GPU, DRAMRequestType::kRead, v_cache);
     exec_status += temp;
   }
+  trace_private_v.part_ns = accumul_memory_duration;
+  MemTrace::get().addPart(device->device_total_rank, trace_private_v);
+  if (cag) MemTrace::get().addPart(device->device_total_rank, trace_shared_v);
 
   device->status.attn_compute_time += accumul_compute_duration;
   device->status.attn_memory_time += accumul_memory_duration + shared_memory_duration;

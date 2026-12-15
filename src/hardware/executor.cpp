@@ -1,4 +1,5 @@
 #include "hardware/executor.h"
+#include "common/mem_trace.h"
 
 #include <iostream>
 
@@ -140,15 +141,37 @@ void Executor::execution(LayerType layer_type,
                          Device::Ptr device) {
   ExecStatus optimal_status, status;
   time_ns duration = 0;
+  MemTrace& trace = MemTrace::get();
+  std::vector<MemTracePart> optimal_parts;
 
   // processor_type is not used, use processor_type in layer_info
   for (auto type : layer_info.processor_type) {
+    trace.clearParts();
     status = executePType(layer_type, tensor_list, sequences_metadata, type,
                           layer_info, use_ramualtor, device);
     if (duration == 0 || (duration > status.total_duration)) {
       optimal_status = status;
       duration = status.total_duration;
+      optimal_parts = trace.takeParts();
     }
+  }
+  trace.clearParts();
+  if (trace.active(device->device_total_rank)) {
+    if (optimal_parts.empty() && optimal_status.memory_size > 0) {
+      // Operations without their own hooks (activation, norm, ...): all HBM.
+      optimal_parts.push_back({"act", "HBM", "-", "RW", optimal_status.memory_size,
+                               optimal_status.memory_duration});
+    }
+    static const char* kNames[] = {"LINEAR", "BATCHED_LINEAR", "ACTIVATION",
+                                   "ATTENTION_GEN", "ATTENTION_SUM", "ATTENTION_MIXED",
+                                   "MLA_GEN", "MLA_SUM", "MLA_MIXED",
+                                   "ABSORBED_MLA_GEN", "ABSORBED_MLA_SUM"};
+    int idx = (int)layer_type;
+    std::string op_name = (idx >= 0 && idx < (int)LayerType::MAX) ? kNames[idx] : "OTHER";
+    op_name += ":" + trace.module();
+    trace.write(device->device_total_rank, MemTrace::layerOf(trace.module()), op_name,
+                optimal_parts, device->get_time(), optimal_status.compute_duration,
+                optimal_status.memory_duration, optimal_status.total_duration);
   }
   optimal_status.parallel_execution = layer_info.parallel_execution;
   device->setExecStatus(optimal_status);

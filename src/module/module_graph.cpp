@@ -1,3 +1,4 @@
+#include "common/mem_trace.h"
 #include "module/module_graph.h"
 
 namespace llm_system {
@@ -28,11 +29,13 @@ bool ModuleGraph::run(BatchedSequence::Ptr sequences_metadata) {
   if (module == nullptr || !module->execution()) {
     return true;
   } else if (check_ready() == true) {
+    MemTrace::get().pushModule(module->module_map_name);  // memory trace label
     if (isTensorVec) {
       module->forward(input_vec, sequences_metadata);
     } else {
       module->forward(input, sequences_metadata);
     }
+    MemTrace::get().popModule();
     // input->unset();
     return true;
   } else {

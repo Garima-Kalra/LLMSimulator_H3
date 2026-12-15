@@ -1,4 +1,5 @@
 #include "module/communication.h"
+#include "common/mem_trace.h"
 #include "scheduler/scheduler.h"
 
 #include "common/assert.h"
@@ -83,6 +84,12 @@ Tensor::Ptr AllReduce::forward(const Tensor::Ptr input,
     } else {
       device->status.low_time += total_time;
     }
+  }
+  if (device->perform_execution) {  // memory trace: the all-reduce as one record
+    MemTrace& trace = MemTrace::get();
+    trace.write(device->device_total_rank, MemTrace::layerOf(module_map_name), "ALL_REDUCE:" + module_map_name,
+                {{"comm", "NET", "-", "RW", (double)size, total_time}},
+                device->get_time(), 0, 0, total_time);
   }
   device->status.device_time += total_time;
 

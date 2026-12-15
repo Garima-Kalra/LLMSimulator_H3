@@ -83,7 +83,9 @@ inline void validateConfig(const YAML::Node& config) {
       "fp8_compute_doubling", "lm_head_compute"};
   const std::set<std::string> log_keys = {"print_log", "export_gantt",
                                           "output_directory",
-                                          "gantt_directory"};
+                                          "gantt_directory", "mem_trace",
+                                          "mem_trace_path", "mem_trace_steps",
+                                          "mem_trace_device"};
 
   std::vector<std::string> errors;
   std::vector<std::string> warnings;

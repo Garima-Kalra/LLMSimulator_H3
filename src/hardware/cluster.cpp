@@ -1,4 +1,5 @@
 #include "hardware/cluster.h"
+#include "common/mem_trace.h"
 
 #include <filesystem>
 
@@ -625,6 +626,7 @@ std::vector<Stat> Cluster::runIterationMixed(int iter, std::ofstream &csv) {
     for (int d = 0; d < config.num_device * config.num_node; d++) {
       get_device(d)->kv_manager().advance_step();
     }
+    MemTrace::get().beginStep();
     // export to csv, you can modify the frequency of export_to_csv by changing the number. now it is 1
     if (i % 1 == 0) {
       auto duration = std::chrono::duration_cast<std::chrono::seconds>(

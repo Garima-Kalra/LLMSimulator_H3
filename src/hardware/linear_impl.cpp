@@ -4,6 +4,7 @@
 #include "dram/dram_interface.h"
 #include "dram/dram_request.h"
 #include "hardware/layer_impl.h"
+#include "common/mem_trace.h"
 #include "module/tensor.h"
 
 namespace llm_system {
@@ -34,8 +35,20 @@ ExecStatus LinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
 
   time_ns compute_duration =
       total_flops / compute_peak_flops * 1000 * 1000 * 1000;
-  time_ns memory_duration = h3MemoryDurationHbf(
-      config, hbm_bytes, hbf_bytes, hbfReadNsDevice(device, hbf_bytes, config.weight_layout));
+  time_ns weight_flash_ns = hbfReadNsDevice(device, hbf_bytes, config.weight_layout);
+  time_ns memory_duration = h3MemoryDurationHbf(config, hbm_bytes, hbf_bytes, weight_flash_ns);
+  {  // Memory trace: weight part and activation part (input + output, HBM).
+    hw_metric act_bytes = weight->in_hbf ? hbm_bytes : hbm_bytes - weight_bytes;
+    MemTrace& tr = MemTrace::get();
+    tr.addPart(device->device_total_rank,
+               {"weight", weight->in_hbf ? "HBF" : "HBM",
+                weight->in_hbf ? config.weight_layout : "-", "R", weight_bytes,
+                weight->in_hbf ? weight_flash_ns
+                               : weight_bytes / config.memory_bandwidth * 1e9});
+    tr.addPart(device->device_total_rank,
+               {"act", "HBM", "-", "RW", act_bytes,
+                act_bytes / config.memory_bandwidth * 1e9});
+  }
 
   ExecStatus exec_status;
   if (input->getSize() == 0) {
@@ -252,8 +265,20 @@ ExecStatus BatchedLinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
 
   time_ns compute_duration =
       total_flops / compute_peak_flops * 1000 * 1000 * 1000;
-  time_ns memory_duration = h3MemoryDurationHbf(
-      config, hbm_bytes, hbf_bytes, hbfReadNsDevice(device, hbf_bytes, config.weight_layout));
+  time_ns weight_flash_ns = hbfReadNsDevice(device, hbf_bytes, config.weight_layout);
+  time_ns memory_duration = h3MemoryDurationHbf(config, hbm_bytes, hbf_bytes, weight_flash_ns);
+  {  // Memory trace: weight part and activation part (input + output, HBM).
+    hw_metric act_bytes = weight->in_hbf ? hbm_bytes : hbm_bytes - weight_bytes;
+    MemTrace& tr = MemTrace::get();
+    tr.addPart(device->device_total_rank,
+               {"weight", weight->in_hbf ? "HBF" : "HBM",
+                weight->in_hbf ? config.weight_layout : "-", "R", weight_bytes,
+                weight->in_hbf ? weight_flash_ns
+                               : weight_bytes / config.memory_bandwidth * 1e9});
+    tr.addPart(device->device_total_rank,
+               {"act", "HBM", "-", "RW", act_bytes,
+                act_bytes / config.memory_bandwidth * 1e9});
+  }
 
   ExecStatus exec_status;
   if (input->getSize() == 0) {
