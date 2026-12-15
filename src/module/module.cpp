@@ -175,9 +175,13 @@ Tensor::Ptr Module::get_cache(std::string name, int seq_idx, int kv_idx, bool co
 
 Tensor::Ptr Module::get_shared_cache(std::string name) {
   if (auto tensor = tensor_list.find(name); tensor != tensor_list.end()) {
-    Tensor::Ptr return_tensor = tensor->second;
-    return_tensor->setMemoryObject();
-    return return_tensor;
+    // The shared cache is static and got its HBM addresses in
+    // Tensor::Create. Unlike "act"/"cache" tensors (always mapped from
+    // address 0), a "cache_shared" tensor gets fresh addresses on every
+    // setMemoryObject call, so calling it here on each fetch moved the cache
+    // to a new range every step, past the end of the HBM address map
+    // (only Ramulator2 uses the addresses).
+    return tensor->second;
   } else {
     std::cout << name << std::endl;
     fail("Unvalid shared cache tensor request");
