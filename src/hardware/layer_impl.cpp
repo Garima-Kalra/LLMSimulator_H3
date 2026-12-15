@@ -100,9 +100,16 @@ time_ns hbfReadNs(const SystemConfig& config, hw_metric bytes,
   // Each plane senses `multiplane` pages per t_R. A read of P pages spread
   // evenly over N planes needs ceil(P / (N x multiplane)) rounds. The
   // transfer over the layout's share of the link overlaps with sensing.
+  // Two optional limits (both off by default): the GPU keeps only so many
+  // reads in flight, so at most hbf_max_concurrent_senses pages are sensed
+  // per round; and a page may be sensed more than once (hbf_senses_per_page)
+  // when the page buffer evicts it early. Re-sensing adds rounds, not bytes.
   HbfGeometry g = hbfGeometry(config, layout);
-  double pages = std::ceil(bytes / config.hbf_page_bytes);
+  double pages = std::ceil(bytes / config.hbf_page_bytes) *
+                 std::max(1.0, config.hbf_senses_per_page);
   double per_round = (double)g.planes * std::max(1, config.hbf_multiplane);
+  if (config.hbf_max_concurrent_senses > 0)
+    per_round = std::min(per_round, (double)config.hbf_max_concurrent_senses);
   double rounds = std::ceil(pages / per_round);
   double transfer_ns = bytes / g.bandwidth * 1e9;
   double tr_ns = t_r * 1e9;

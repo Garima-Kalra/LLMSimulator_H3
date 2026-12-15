@@ -278,6 +278,12 @@ class SystemConfig {
   // Ideal model without an LHB only: bytes each die can have in flight per
   // t_R (caps the rate at dies x inflight / t_R). 0 = no cap.
   hw_metric hbf_inflight_per_die = 0.0;
+  // Plane model only: the most pages being sensed at the same time, set by
+  // how many reads the GPU keeps in flight (0 = no limit, every plane busy).
+  int hbf_max_concurrent_senses = 0;
+  // Plane model only: senses per page read (>= 1). Above 1 when the page
+  // buffer evicts a page before all of it is used, so it is sensed again.
+  double hbf_senses_per_page = 1.0;
   // Derived from the architecture in eval/test.cpp: total HBF dies per GPU and
   // the number of sites that hold HBF (the LHB is one buffer per site).
   long hbf_num_dies = 0;

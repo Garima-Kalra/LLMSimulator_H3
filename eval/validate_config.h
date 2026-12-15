@@ -56,7 +56,8 @@ inline void validateConfig(const YAML::Node& config) {
       // HBF read latency, flash parallelism, LHB
       "use_lhb", "hbf_read_latency_us", "lhb_capacity_mb",
       "hbf_parallel_model", "hbf_planes_per_die", "hbf_page_kb",
-      "hbf_multiplane", "hbf_inflight_per_die_kb",
+      "hbf_multiplane", "hbf_inflight_per_die_kb", "hbf_max_concurrent_senses",
+      "hbf_senses_per_page",
       "weight_layout", "shared_kv_layout", "priv_kv_layout",
       "lhb_idle_aware",
       // HBF tier given explicitly (any GPU)

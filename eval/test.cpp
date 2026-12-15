@@ -168,6 +168,14 @@ int main(int argc, char *argv[]) {
   system_config.hbf_multiplane = config["system"]["hbf_multiplane"].as<int>(1);
   system_config.hbf_inflight_per_die =
       config["system"]["hbf_inflight_per_die_kb"].as<double>(0.0) * 1024;
+  system_config.hbf_max_concurrent_senses =
+      config["system"]["hbf_max_concurrent_senses"].as<int>(0);
+  assertTrue(system_config.hbf_max_concurrent_senses >= 0,
+             "hbf_max_concurrent_senses must be >= 0 (0 = no limit)");
+  system_config.hbf_senses_per_page =
+      config["system"]["hbf_senses_per_page"].as<double>(1.0);
+  assertTrue(system_config.hbf_senses_per_page >= 1.0,
+             "hbf_senses_per_page must be >= 1");
   system_config.weight_layout =
       config["system"]["weight_layout"].as<std::string>("striped");
   system_config.shared_kv_layout =
