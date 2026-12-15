@@ -1,6 +1,6 @@
 # Qwen3-1.7B decode on one H100, HBM only: analytical memory model
 # (use_ramulator: off) vs Ramulator2 (use_ramulator: on).
-# scripts/validation/run_qwen3_sweeps.sh runs both over batch and context.
+# scripts/validation/run_llmsim_sweeps.sh runs both over batch and context.
 model:
   model_name: qwen3_1p7B
 system:

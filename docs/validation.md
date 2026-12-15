@@ -135,8 +135,8 @@ bash scripts/validation/setup_hbfsim.sh ~/tools/accel-sim-hbf
 python3 -m venv ~/venvs/vllm && ~/venvs/vllm/bin/pip install -r scripts/validation/requirements.txt
 
 # LLMSimulator side (from the repo root, after building)
-bash scripts/validation/run_qwen3_sweeps.sh rtx   # real-GPU comparison grid
-bash scripts/validation/run_qwen3_sweeps.sh hbm   # analytical vs Ramulator2
+bash scripts/validation/run_llmsim_sweeps.sh rtx   # real-GPU comparison grid
+bash scripts/validation/run_llmsim_sweeps.sh hbm   # analytical vs Ramulator2
 (cd build && ./run ../configs/validation/hbfsim_qwen3_1p7b.yaml)
 
 # Real GPU (needs vLLM and the model at revision 70d244c)

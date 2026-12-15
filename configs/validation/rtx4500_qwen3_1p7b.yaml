@@ -1,6 +1,6 @@
 # Qwen3-1.7B decode on the RTX PRO 4500 (GDDR7 only), compared with vLLM
 # (scripts/validation/vllm_decode_sweep.py). Base point: batch 1, 29-token
-# context; scripts/validation/run_qwen3_sweeps.sh varies batch and context.
+# context; scripts/validation/run_llmsim_sweeps.sh varies batch and context.
 # hbm_bandwidth_efficiency 0.823 = measured 1 GiB copy, 737 of 896 GB/s.
 model:
   model_name: qwen3_1p7B

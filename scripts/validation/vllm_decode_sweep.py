@@ -7,6 +7,10 @@ the median taken. Results are appended to a CSV as they are measured, so an
 interrupted sweep keeps what it has.
 
 Usage: python decode_sweep.py MODEL_DIR OUT_CSV [--eager] [--backend NAME] [--quick]
+           [--batches 1,4,16] [--contexts 8192,16384] [--max-kv-tokens N]
+
+--max-kv-tokens skips points whose batch x (context + new tokens) exceeds N,
+so a long-context grid stays within the GPU's KV-cache capacity.
 
 The default FlashAttention build ships PTX newer than this driver (CUDA 13.0)
 accepts, so the backend is selectable (TRITON_ATTN works).
@@ -23,11 +27,22 @@ BATCHES = [1, 4, 16, 64]
 CONTEXTS = [29, 1024, 4096]
 if "--quick" in sys.argv:
     BATCHES, CONTEXTS = [1], [29]
+
+
+def int_list(flag, default):
+    if flag not in sys.argv:
+        return default
+    return [int(x) for x in sys.argv[sys.argv.index(flag) + 1].split(",")]
+
+
+BATCHES = int_list("--batches", BATCHES)
+CONTEXTS = int_list("--contexts", CONTEXTS)
+MAX_KV_TOKENS = int_list("--max-kv-tokens", [0])[0]
 N_NEW = 64
 REPEATS = 3
 
 llm = LLM(model=model_dir, dtype="bfloat16", enforce_eager=eager,
-          gpu_memory_utilization=0.85, max_model_len=4096 + N_NEW + 8,
+          gpu_memory_utilization=0.85, max_model_len=max(CONTEXTS) + N_NEW + 8,
           max_num_seqs=max(BATCHES), enable_prefix_caching=False, seed=0,
           attention_config={"backend": backend} if backend else None)
 vocab = llm.get_tokenizer().vocab_size
@@ -52,6 +67,9 @@ with open(out_csv, "a", newline="") as f:
                     "t1_s", "tN_s", "step_ms", "runs_step_ms"])
     for ctx in CONTEXTS:
         for b in BATCHES:
+            if MAX_KV_TOKENS and b * (ctx + 1 + N_NEW) > MAX_KV_TOKENS:
+                print(f"batch {b:3d} ctx {ctx:5d}: skipped (KV capacity)", flush=True)
+                continue
             prompts = [{"prompt_token_ids":
                         rng.integers(100, vocab - 100, ctx).tolist()}
                        for _ in range(b)]
