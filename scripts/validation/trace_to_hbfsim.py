@@ -29,24 +29,15 @@ ap.add_argument("out", type=Path)
 ap.add_argument("--layer", type=int, default=0)
 ap.add_argument("--inflight", type=int, default=0)
 ap.add_argument("--layout", default="striped", choices=["striped", "site"])
-ap.add_argument("--hbfsim", type=Path, default=Path.home() / "tools/HBFSim")
-ap.add_argument("--system", default="eight-stack-baseline")
-ap.add_argument("--stacks", type=int, default=8)
-ap.add_argument("--planes-per-stack", type=int, default=256)
-ap.add_argument("--t-r-us", type=float, default=20.0)
-ap.add_argument("--hbf-stack-gbs", type=float, default=500.0)
-ap.add_argument("--hbm-tbs", type=float, default=8.0)
-ap.add_argument("--page", type=int, default=4096)
-ap.add_argument("--hbm-chunk", type=int, default=4096)
 ap.add_argument("--align", type=int, default=-1,
                 help="start every flash tensor on a multiple of this many pages "
                      "(-1 = the plane count, i.e. stripe-aligned as LLMSimulator "
                      "assumes; 1 = packed back to back)")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hbfsim_match  # noqa: E402
+hbfsim_match.add_hardware_args(ap)
 a = ap.parse_args()
-
-sys.path.insert(0, str(a.hbfsim))
-import hbfsim  # noqa: E402
-from hbfsim_client import Transaction  # noqa: E402
+hbfsim, Transaction = hbfsim_match.import_hbfsim(a)
 
 # ---- read the layer's records, grouped into memory phases ----
 rows = [r for r in csv.DictReader(open(a.trace)) if int(r["layer"]) == a.layer
@@ -63,7 +54,7 @@ for (op, _), parts in ops.items():
         phases.append(dict(name=short, kind="comm", parts=[], llm_mem_ns=0.0,
                            op_ns=float(parts[0]["op_ns"]), compute_ns=0.0))
         continue
-    if kind == "ATTENTION_GEN":
+    if kind == "ATTENTION_GEN" and any(p["part"].startswith("kv_") for p in parts):
         groups = [("attn_K", [p for p in parts if p["part"].endswith("_k")]),
                   ("attn_V", [p for p in parts if p["part"].endswith("_v")])]
         op_ns = float(parts[0]["op_ns"])
@@ -81,40 +72,15 @@ for (op, _), parts in ops.items():
 
 align = a.stacks * a.planes_per_stack if a.align < 0 else max(1, a.align)
 
-# ---- matched HBFSim configuration ----
-# HBFSim flash geometry: 16 channels x dies-per-channel x 16 planes per die
-# (16 = OCP HBF v0.7 maximum). The plane count per stack is matched through
-# the dies per channel; with the default 256 planes this is the baseline (1).
-channels = 16
-planes_per_hbfsim_die = 16
-dies_per_channel, rem = divmod(a.planes_per_stack, channels * planes_per_hbfsim_die)
-assert rem == 0 and dies_per_channel >= 1, \
-    f"--planes-per-stack must be a multiple of {channels * planes_per_hbfsim_die}"
-# OCP HBF v0.7 (speed grade 2): at most 16 dies per stack, so at most
-# 16 x 16 = 256 planes (banks) per stack. Larger stacks cannot be replayed.
-assert dies_per_channel * channels <= 16, \
-    f"{a.planes_per_stack} planes per stack exceeds the OCP HBF v0.7 maximum of 256"
-options = {
-    "hbf-dies-per-channel": dies_per_channel,
-    "hbf-read-ns": int(round(a.t_r_us * 1000)),
-    "hbf-channel-bw": a.hbf_stack_gbs / channels,          # GB/s per channel
-    "hbm-pin-rate-gbps": a.hbm_tbs * 1e12 / a.stacks / 2048 * 8 / 1e9,
-    "hbm-bandwidth-efficiency": 1.0,
-    "hbf-thermal-enable": "false",
-    "hbm-thermal-enable": "false",
-}
+# ---- matched HBFSim configuration (shared with real_trace_to_hbfsim.py) ----
+options = hbfsim_match.matched_options(a)
 total_pages = 0
 for ph in phases:
     for p in ph["parts"]:
         if p["tier"] == "HBF":
             total_pages = -(-total_pages // align) * align + int(float(p["pages"]))
 
-print("Matched hardware (LLMSimulator -> HBFSim):")
-print(f"  flash planes      {a.stacks * a.planes_per_stack} ({a.stacks} stacks x {channels} channels x "
-      f"{dies_per_channel} dies x {planes_per_hbfsim_die} planes)")
-print(f"  t_R               {a.t_r_us} us")
-print(f"  flash link/stack  {a.hbf_stack_gbs} GB/s  (hbf-channel-bw {options['hbf-channel-bw']} x {channels})")
-print(f"  HBM               {a.hbm_tbs} TB/s (pin rate {options['hbm-pin-rate-gbps']:.5f} Gb/s, efficiency 1.0)")
+hbfsim_match.print_matched(a, options)
 print(f"  reads in flight   {'no limit' if a.inflight == 0 else a.inflight}, layout {a.layout}, "
       f"tensor start aligned to {align} pages")
 print(f"  layer {a.layer}: {len(phases)} phases, {total_pages} flash pages\n")
@@ -154,10 +120,10 @@ with hbfsim.open_session(a.system, options=options, out_dir=a.out, overwrite=Tru
                                           op="R" if p["direction"] == "R" else "W",
                                           addr=next_hbm, bytes=b, issue_ns=0.0))
                     next_hbm += a.hbm_chunk
-        res = s.run(tx, completions=False)
-        results.append((ph, res.elapsed_ns))
+        elapsed = s.run(tx, completions=False).elapsed_ns if tx else 0.0
+        results.append((ph, elapsed))
         print(f"  {ph['name']:22s} LLMSim {ph['llm_mem_ns']/1e3:10.2f} us   "
-              f"HBFSim {res.elapsed_ns/1e3:10.2f} us   ratio {res.elapsed_ns/max(ph['llm_mem_ns'],1e-9):7.4f}",
+              f"HBFSim {elapsed/1e3:10.2f} us   ratio {elapsed/max(ph['llm_mem_ns'],1e-9):7.4f}",
               flush=True)
 
 # ---- layer totals: op time = max(compute, memory); comm from the trace ----

@@ -71,19 +71,16 @@ def decode(tokens, i, mask):
     return addrs, i + 1 + len(deltas)
 
 
-def parse_kernel(args):
-    path, starts, wlist = args
+def iter_accesses(path):
+    """Yield ("name", str), ("id", int) and ("mem", is_store, addr, width) in trace order."""
     opener = lzma.open if str(path).endswith(".xz") else open
-    name, kid = "", -1
-    ld, st = set(), set()
-    n_mem = 0
     with opener(path, "rt") as f:
         for line in f:
             if line.startswith("-kernel name"):
-                name = line.split("=", 1)[1].strip()
+                yield ("name", line.split("=", 1)[1].strip())
                 continue
             if line.startswith("-kernel id"):
-                kid = int(line.split("=", 1)[1])
+                yield ("id", int(line.split("=", 1)[1]))
                 continue
             if not line or line[0] not in "0123456789abcdef":
                 continue
@@ -101,14 +98,29 @@ def parse_kernel(args):
             if width == 0 or not MEM_OPS.match(op):
                 continue
             addrs, _ = decode(t, j + 1, mask)
-            n_mem += 1
             is_store = op.startswith(("STG", "ST", "ATOMG", "RED"))
+            for addr in addrs:
+                if addr != 0:
+                    yield ("mem", is_store, addr, width)
+            yield ("inst", is_store)
+
+
+def parse_kernel(args):
+    path, starts, wlist = args
+    name, kid = "", -1
+    ld, st = set(), set()
+    n_mem = 0
+    for ev in iter_accesses(path):
+        if ev[0] == "name":
+            name = ev[1]
+        elif ev[0] == "id":
+            kid = ev[1]
+        elif ev[0] == "inst":
+            n_mem += 1
+        else:
+            _, is_store, addr, width = ev
             target = st if is_store else ld
-            for a in addrs:
-                if a == 0:
-                    continue
-                first, last = a // SECTOR, (a + width - 1) // SECTOR
-                target.update(range(first, last + 1))
+            target.update(range(addr // SECTOR, (addr + width - 1) // SECTOR + 1))
     per_tensor = {}
     other_ld = 0
     for s in ld:
