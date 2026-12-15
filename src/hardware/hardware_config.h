@@ -182,9 +182,9 @@ class SystemConfig {
 
   // H3: High Bandwidth Flash (HBF) specification
   // read-only data (weights, shared pre-computed KV cache) is placed here
-  // when use_hbf is on; HBF is modeled as ideal/bandwidth-bound only
-  // (NAND access latency is assumed hidden by the Latency Hiding Buffer,
-  // per the H3 paper -- no Ramulator2/cycle-accurate path is supported).
+  // when use_hbf is on. HBF is timed by the flash model (hbfReadNs); with
+  // use_ramulator on, HBM operands go to Ramulator2 and HBF operands still
+  // use the flash model (Ramulator2 has no NAND model).
   bool use_hbf;
   hw_metric hbf_bandwidth;       // B/s
   hw_metric hbf_capacity;        // bytes

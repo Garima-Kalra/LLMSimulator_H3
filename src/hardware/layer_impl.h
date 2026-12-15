@@ -28,8 +28,11 @@ ExecStatus getIdealMemoryStatus(Device_Ptr device, ProcessorType processor_type,
 time_ns h3MemoryDuration(SystemConfig config, hw_metric hbm_bytes, hw_metric hbf_bytes);
 
 // Same, with the HBF part's flash time given (from hbfReadNs).
+// hbm_device_ns: time of the HBM part from a cycle-level model (Ramulator2,
+// use_ramulator: on). Negative (default) = analytical, hbm_bytes / bandwidth.
 time_ns h3MemoryDurationHbf(const SystemConfig& config, hw_metric hbm_bytes,
-                            hw_metric hbf_bytes, time_ns hbf_duration);
+                            hw_metric hbf_bytes, time_ns hbf_duration,
+                            time_ns hbm_device_ns = -1);
 
 // Flash geometry seen by one tensor under a layout ("striped", "site", "die").
 struct HbfGeometry {

@@ -61,12 +61,20 @@ ExecStatus LinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
     exec_status +=
         issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
                        DRAMRequestType::kRead, PIMOperandType::kDRAM, input);
-    exec_status +=
-        issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
-                       DRAMRequestType::kRead, PIMOperandType::kDRAM, weight);
+    if (!weight->in_hbf) {
+      exec_status +=
+          issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
+                         DRAMRequestType::kRead, PIMOperandType::kDRAM, weight);
+    }
     exec_status +=
         issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
                        DRAMRequestType::kWrite, PIMOperandType::kDRAM, output);
+    if (weight->in_hbf) {
+      // HBM operands from Ramulator2, weight from the flash model.
+      exec_status.memory_duration = h3MemoryDurationHbf(
+          config, hbm_bytes, hbf_bytes, weight_flash_ns,
+          exec_status.memory_duration);
+    }
   } else {
     exec_status.memory_duration = memory_duration;
     exec_status += getIdealMemoryStatus(device, ProcessorType::GPU, DRAMRequestType::kRead, input);
@@ -299,14 +307,22 @@ ExecStatus BatchedLinearExecutionGPU(Device_Ptr device, Tensor_Ptr input,
                        DRAMRequestType::kRead, PIMOperandType::kDRAM, input);
     
     weight->setShape({k * num_heads, n});
-    exec_status +=
-        issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
-                       DRAMRequestType::kRead, PIMOperandType::kDRAM, weight);
+    if (!weight->in_hbf) {
+      exec_status +=
+          issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
+                         DRAMRequestType::kRead, PIMOperandType::kDRAM, weight);
+    }
 
     output->setShape({m, n * num_heads});
     exec_status +=
         issueRamulator(device, LayerType::LINEAR, ProcessorType::GPU,
                        DRAMRequestType::kWrite, PIMOperandType::kDRAM, output);
+    if (weight->in_hbf) {
+      // HBM operands from Ramulator2, weight from the flash model.
+      exec_status.memory_duration = h3MemoryDurationHbf(
+          config, hbm_bytes, hbf_bytes, weight_flash_ns,
+          exec_status.memory_duration);
+    }
   } else {
     exec_status.memory_duration = memory_duration;
     exec_status += getIdealMemoryStatus(device, ProcessorType::GPU, DRAMRequestType::kRead, input);

@@ -173,6 +173,15 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     auto k_shared_orig_shape = k_cache_shared->shape;
     k_cache_shared->setShape({shared_kv_cache_len, head_dim * num_kv_heads});
     ExecStatus temp = getIdealMemoryStatus(device, ProcessorType::GPU, DRAMRequestType::kRead, k_cache_shared);
+    // use_ramulator: a shared cache kept in HBM is timed by Ramulator2 like
+    // every other HBM tensor (in HBF it is timed by the flash model below).
+    time_ns shared_hbm_device_ns = -1;
+    if (use_ramulator && !k_cache_shared->in_hbf) {
+      shared_hbm_device_ns =
+          issueRamulator(device, LayerType::ATTENTION_GEN, ProcessorType::GPU,
+                         DRAMRequestType::kRead, PIMOperandType::kDRAM,
+                         k_cache_shared).memory_duration;
+    }
     k_cache_shared->setShape(k_shared_orig_shape);
     exec_status += temp;
     hw_metric shared_hbm_bytes = k_cache_shared->in_hbf ? 0 : shared_memory_size;
@@ -180,7 +189,8 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     time_ns shared_flash_ns =
         hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout);
     shared_memory_duration = h3MemoryDurationHbf(
-        config, shared_hbm_bytes, shared_hbf_bytes, shared_flash_ns);
+        config, shared_hbm_bytes, shared_hbf_bytes, shared_flash_ns,
+        shared_hbm_device_ns);
     trace_shared_k = {"kv_shared_k", k_cache_shared->in_hbf ? "HBF" : "HBM",
                       k_cache_shared->in_hbf ? config.shared_kv_layout : "-", "R",
                       shared_memory_size,
@@ -326,6 +336,15 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     auto v_shared_orig_shape = v_cache_shared->shape;
     v_cache_shared->setShape({shared_kv_cache_len, head_dim * num_kv_heads});
     ExecStatus temp = getIdealMemoryStatus(device, ProcessorType::GPU, DRAMRequestType::kRead, v_cache_shared);
+    // use_ramulator: a shared cache kept in HBM is timed by Ramulator2 like
+    // every other HBM tensor (in HBF it is timed by the flash model below).
+    time_ns shared_hbm_device_ns = -1;
+    if (use_ramulator && !v_cache_shared->in_hbf) {
+      shared_hbm_device_ns =
+          issueRamulator(device, LayerType::ATTENTION_GEN, ProcessorType::GPU,
+                         DRAMRequestType::kRead, PIMOperandType::kDRAM,
+                         v_cache_shared).memory_duration;
+    }
     v_cache_shared->setShape(v_shared_orig_shape);
     exec_status += temp;
     hw_metric shared_hbm_bytes = v_cache_shared->in_hbf ? 0 : shared_memory_size;
@@ -333,7 +352,8 @@ ExecStatus AttentionGenExecutionGPU(Device_Ptr device,
     time_ns shared_flash_ns =
         hbfReadNsDevice(device, shared_hbf_bytes, config.shared_kv_layout);
     shared_memory_duration = h3MemoryDurationHbf(
-        config, shared_hbm_bytes, shared_hbf_bytes, shared_flash_ns);
+        config, shared_hbm_bytes, shared_hbf_bytes, shared_flash_ns,
+        shared_hbm_device_ns);
     trace_shared_v = {"kv_shared_v", v_cache_shared->in_hbf ? "HBF" : "HBM",
                       v_cache_shared->in_hbf ? config.shared_kv_layout : "-", "R",
                       shared_memory_size,

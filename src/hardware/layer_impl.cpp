@@ -14,8 +14,12 @@ namespace llm_system {
 // from HBF, where hbf_duration is the flash time of the HBF part (from
 // hbfReadNs or, later, the read-ahead path).
 time_ns h3MemoryDurationHbf(const SystemConfig& config, hw_metric hbm_bytes,
-                            hw_metric hbf_bytes, time_ns hbf_duration) {
-  time_ns hbm_duration = hbm_bytes / config.memory_bandwidth * 1000 * 1000 * 1000;
+                            hw_metric hbf_bytes, time_ns hbf_duration,
+                            time_ns hbm_device_ns) {
+  bool cycle_level_hbm = hbm_device_ns >= 0;
+  time_ns hbm_duration = cycle_level_hbm
+      ? hbm_device_ns
+      : hbm_bytes / config.memory_bandwidth * 1000 * 1000 * 1000;
   if (!config.use_hbf || hbf_bytes <= 0) {
     return hbm_duration;
   }
@@ -26,7 +30,11 @@ time_ns h3MemoryDurationHbf(const SystemConfig& config, hw_metric hbm_bytes,
       config.shared_link_bandwidth > 0) {
     time_ns link_duration = (hbm_bytes + hbf_bytes) /
                             config.shared_link_bandwidth * 1000 * 1000 * 1000;
-    return std::max(link_duration, hbf_duration);
+    time_ns t = std::max(link_duration, hbf_duration);
+    // With cycle-level HBM the HBM dies can be slower than their share of
+    // the link (refresh, row and bank timing), so they also bound the op.
+    // Analytically hbm_bytes / bandwidth is already covered by the link.
+    return cycle_level_hbm ? std::max(t, hbm_duration) : t;
   }
   // "independent": each stack has its own path to the GPU, so the transfers
   // overlap and the slower tier sets the duration.
@@ -160,8 +168,9 @@ ExecStatus issueRamulator(Device_Ptr device, LayerType layer_type,
                           DRAMRequestType dram_request_type,
                           PIMOperandType pim_operand_type, Tensor_Ptr tensor) {
   assertFalse(tensor->in_hbf,
-             "HBF is only supported in ideal/roofline mode (use_ramulator: off); "
-             "Ramulator2 has no NAND-flash timing model for HBF.");
+             "issueRamulator got an HBF tensor: Ramulator2 models HBM only. "
+             "The caller must time HBF operands with hbfReadNs and combine "
+             "them with h3MemoryDurationHbf (see LinearExecutionGPU).");
   CacheKey key = std::make_tuple(layer_type, processor_type, dram_request_type,
                                  tensor->getSize());
   ExecStatus exec_status;
