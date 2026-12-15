@@ -156,6 +156,20 @@ static ModelConfig qwen3_1p7B =
     ModelConfig(2048, 128, 28, 16, 8, 40960, 6144, 6144, 1, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 151936, false, false, 0.0,
                 "qwen3_1p7B");
 
+// Llama-3.2-1B, dense, BF16. From Hugging Face config.json (meta-llama/Llama-3.2-1B):
+// hidden 2048, 16 layers, 32 heads, 8 KV heads, head_dim 64, intermediate 8192,
+// vocab 128256. Not modelled: the tied embedding (the simulator stores two tables).
+static ModelConfig llama3_2_1B =
+    ModelConfig(2048, 64, 16, 32, 8, 131072, 8192, 8192, 1, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 128256, false, false, 0.0,
+                "llama3_2_1B");
+
+// Llama-3.1-8B, dense, BF16. From Hugging Face config.json (meta-llama/Llama-3.1-8B):
+// hidden 4096, 32 layers, 32 heads, 8 KV heads, head_dim 128, intermediate 14336,
+// vocab 128256, separate embedding and LM-head tables.
+static ModelConfig llama3_1_8B =
+    ModelConfig(4096, 128, 32, 32, 8, 131072, 14336, 14336, 1, 2, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 128256, false, false, 0.0,
+                "llama3_1_8B");
+
 static ModelConfig llama4_scout = // 16 Expert
     ModelConfig(5120, 128, 48, 40, 8, 10485760, 16384, 8192, 1, 2, 16, 1, 1, 1,
                 3, 0, 0, 0, 0, 0, 202048, false, false, 0.0,"llama4_scout");
