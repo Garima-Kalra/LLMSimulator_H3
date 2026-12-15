@@ -263,6 +263,7 @@ int main(int argc, char *argv[]) {
     system_config.hbf_num_dies = hbf_dies_tot;
     system_config.hbf_num_sites =
         (arch == "cascaded" || arch == "shared_base") ? hbm_sites : hbf_sites;
+    system_config.hbm_num_sites = hbm_sites;
 
     assertTrue(slots <= system_config.shoreline_slots,
                "architecture exceeds shoreline budget");

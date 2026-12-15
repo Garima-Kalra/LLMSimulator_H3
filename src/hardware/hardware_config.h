@@ -288,6 +288,11 @@ class SystemConfig {
   // the number of sites that hold HBF (the LHB is one buffer per site).
   long hbf_num_dies = 0;
   int hbf_num_sites = 0;
+  // HBM stacks seen by the DRAM address map (Ramulator2 channels). An HBM
+  // stack has a fixed set of channels however many dies it holds: extra dies
+  // add capacity (ranks), not channels. Set from hbm_sites by the
+  // architecture keys; 0 = num_cube (legacy configs).
+  int hbm_num_sites = 0;
   // How a tensor is spread over the flash: "striped" over every die of the
   // GPU (best case), on one "site", or on one "die".
   std::string weight_layout = "striped";

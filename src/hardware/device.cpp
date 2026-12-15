@@ -60,7 +60,10 @@ Device::Device(SystemConfig config, int device_total_rank, Cluster_ptr cluster)
     // B100, HBM3E 192GB, 8Gbps
     memory_scale_factor = 0.5; // 8.0Gbps pin rate's ideal bandwidth = 8000, tCK = 2000, 1 / 2GHz = 0.5
     memory_config = hbm3e_192GB;
-    memory_config.num_cube = config.num_cube;
+    // One HBM stack per site (see hbm_num_sites); num_cube counts dies / 8,
+    // which overstates the channels when a site holds more than 8 HBM dies.
+    memory_config.num_cube =
+        config.hbm_num_sites > 0 ? config.hbm_num_sites : config.num_cube;
     memory_config.num_logic_cube = config.num_logic_cube;
   }
 
