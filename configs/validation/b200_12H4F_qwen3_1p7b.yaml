@@ -1,0 +1,70 @@
+# Qwen3-1.7B decode (BF16, batch 1, 29-token context) on the paper's 12H4F
+# hardware: one B200, cascaded, 8 sites x (12 HBM + 4 HBF dies), plane model
+# (64 planes/die, 4 KiB pages), t_R 20 us, no LHB; weights in HBF.
+# Same hardware as the 405B HBFSim check (plane64_no_lhb_12H4F_b256), used to
+# compare LLMSimulator and HBFSim on the real-GPU Qwen3 trace
+# (simulation: op_bytes_file; scripts/validation/real_trace_to_op_bytes.py).
+model:
+  model_name: qwen3_1p7B
+
+system:
+  gpu_gen: B200 # e.g. A100, H100, B100, B200 (currently only support 4 generation)
+  nvlink_gen: 5
+  infiniband_gen: 800
+  num_node: 1
+  num_device: 1
+  processor_type: GPU
+  use_hbf: on
+  hbf_parallel_model: plane
+  hbf_read_latency_us: 20
+  use_lhb: off # H3: add High Bandwidth Flash as a second memory tier (weights + shared KV cache)
+  hbm_reserve_fraction: 0.0821 # framework/workspace/fragmentation headroom; calibrated to paper Fig.5
+  architecture: cascaded
+  hbm_sites: 8
+  hbf_sites: 0
+  hbm_dies_per_site: 12
+  hbf_dies_per_site: 4
+  shoreline_slots: 8
+  hbf_bandwidth_scale: 1.0 # sensitivity knob, e.g. 0.5 for halved HBF bandwidth
+  distribution:
+    expert_tensor_degree: 1
+    none_expert_tensor_degree: 1
+    context_parallel_degree: 1
+  optimization:
+    parallel_execution: off
+    hetero_subbatch: off
+    disagg_system: off
+    use_low_unit_moe_only: off
+    use_ramulator: off
+    compressed_kv: off
+    use_absorb: off
+    use_flash_mla: off
+    use_flash_attention: on
+    reuse_kv_cache: off
+    kv_cache_reuse_rate: 0.0
+    prefill_mode: off
+    decode_mode: on
+
+serving:
+  max_batch_size: 1
+  max_process_token: 0
+
+simulation:
+  data: synthesis
+  input_len: 29
+  output_len: 4
+  context_window: 0
+  precision_byte: 2
+  lm_head_compute: true
+  fp8_compute_doubling: off
+  kv_cache_precision_byte: 2
+  skewness: 0.0
+  iter: 2
+  exit_out_of_memory: off
+  mem_cap_limit: on
+
+log:
+  print_log: off
+  export_gantt: off
+  output_directory: ../data/
+  gantt_directory: ./gantt

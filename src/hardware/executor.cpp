@@ -1,5 +1,6 @@
 #include "hardware/executor.h"
 #include "common/mem_trace.h"
+#include "common/op_bytes.h"
 
 #include <iostream>
 
@@ -156,6 +157,34 @@ void Executor::execution(LayerType layer_type,
     }
   }
   trace.clearParts();
+  // simulation: op_bytes_file (off by default): charge this operation the
+  // bytes measured in a real GPU trace instead of the model's own byte count,
+  // timed by the same memory models (see common/op_bytes.h). Compute time is
+  // the model's; the operation takes max(compute, memory).
+  if (OpBytes::get().enabled()) {
+    if (const OpBytesEntry* e = OpBytes::get().find(trace.module())) {
+      const SystemConfig& c = device->config;
+      hw_metric hbf_bytes = c.use_hbf ? e->weight_bytes : 0;
+      hw_metric hbm_bytes = e->other_bytes + (c.use_hbf ? 0 : e->weight_bytes);
+      time_ns flash_ns = hbfReadNs(c, hbf_bytes, c.weight_layout);
+      time_ns memory_ns = h3MemoryDurationHbf(c, hbm_bytes, hbf_bytes, flash_ns);
+      optimal_status.memory_size = hbm_bytes + hbf_bytes;
+      optimal_status.memory_duration = memory_ns;
+      optimal_status.total_duration =
+          std::max(optimal_status.compute_duration, memory_ns);
+      optimal_parts.clear();
+      if (e->weight_bytes > 0) {
+        optimal_parts.push_back(
+            {"weight", c.use_hbf ? "HBF" : "HBM", c.use_hbf ? c.weight_layout : "-",
+             "R", e->weight_bytes,
+             c.use_hbf ? flash_ns : e->weight_bytes / c.memory_bandwidth * 1e9});
+      }
+      if (e->other_bytes > 0) {
+        optimal_parts.push_back({"act", "HBM", "-", "RW", e->other_bytes,
+                                 e->other_bytes / c.memory_bandwidth * 1e9});
+      }
+    }
+  }
   if (trace.active(device->device_total_rank)) {
     if (optimal_parts.empty() && optimal_status.memory_size > 0) {
       // Operations without their own hooks (activation, norm, ...): all HBM.

@@ -1,4 +1,5 @@
 #include "common/mem_trace.h"
+#include "common/op_bytes.h"
 #include <yaml-cpp/yaml.h>
 #include "validate_config.h"
 
@@ -480,6 +481,23 @@ int main(int argc, char *argv[]) {
       config["system"]["distribution"]["expert_tensor_degree"].as<int>();
   model_config.lm_head_compute =
       config["simulation"]["lm_head_compute"].as<bool>(false);
+
+  // Bytes per operation from a real GPU trace (common/op_bytes.h). Off by
+  // default. The trace is of one GPU, and the idle-aware LHB keeps flash
+  // state per read, so both are required/excluded here.
+  {
+    std::string op_bytes_file =
+        config["simulation"]["op_bytes_file"].as<std::string>("");
+    if (!op_bytes_file.empty()) {
+      assertTrue(num_node * num_device == 1,
+                 "op_bytes_file: the trace is of one GPU (num_node x num_device = 1)");
+      assertTrue(!(system_config.use_lhb && system_config.lhb_idle_aware),
+                 "op_bytes_file: not supported with the idle-aware LHB");
+      OpBytes::get().load(op_bytes_file);
+      printf("[OP-BYTES] %zu operations from %s\n", OpBytes::get().size(),
+             op_bytes_file.c_str());
+    }
+  }
   model_config.ne_tp_dg =
       config["system"]["distribution"]["none_expert_tensor_degree"].as<int>();
 

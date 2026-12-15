@@ -80,7 +80,7 @@ inline void validateConfig(const YAML::Node& config) {
       "iter", "data", "input_len", "output_len", "precision_byte",
       "kv_cache_precision_byte", "skewness", "mem_cap_limit",
       "exit_out_of_memory", "context_window", "cag_amortize_shared_compute",
-      "fp8_compute_doubling", "lm_head_compute"};
+      "fp8_compute_doubling", "lm_head_compute", "op_bytes_file"};
   const std::set<std::string> log_keys = {"print_log", "export_gantt",
                                           "output_directory",
                                           "gantt_directory", "mem_trace",
